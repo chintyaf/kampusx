@@ -3,6 +3,12 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use App\Models\LmsUserBadge;
+use App\Models\LmsUserCertificate;
+use App\Observers\BadgeObserver;
+use App\Observers\CertificateObserver;
+
+
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Register model observers
+        LmsUserBadge::observe(BadgeObserver::class);
+        LmsUserCertificate::observe(CertificateObserver::class);
     }
 }

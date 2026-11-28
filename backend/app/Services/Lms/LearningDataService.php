@@ -7,10 +7,11 @@ use App\Models\LearningHistory;
 use App\Models\Lesson;
 use App\Models\QuizAttempt;
 use App\Models\SrlLearningSession;
-use App\Models\SrlSessionMaterial;
+use App\Models\ReadinessPrediction;
+use App\Models\Recommendation;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class LearningDataService
 {
