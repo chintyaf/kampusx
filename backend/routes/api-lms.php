@@ -21,10 +21,20 @@ use App\Http\Controllers\Api\Lms\LearnerQuizResultController;
 use App\Http\Controllers\Api\Lms\LearnerBadgeController;
 use App\Http\Controllers\Api\Lms\SrlLearningSessionController;
 use App\Http\Controllers\Api\Lms\JobMatchingController;
+use App\Http\Controllers\Api\GenAI\DocumentChunkController;
 
 // ====================================================
 // LMS Microlearning
 // ====================================================
+
+
+Route::prefix('genai')->group(function () {
+    Route::post(
+        '/documents/chunks',
+        [DocumentChunkController::class, 'store']
+    );
+});
+
 Route::prefix('lms')->group(function () {
 
     // ------------------------------------------------
@@ -124,9 +134,8 @@ Route::prefix('lms')->group(function () {
             Route::get('/quiz/result', [LearnerQuizResultController::class, 'show']);
 
             // Award & Status Badge
-            Route::post( '/badges/award', [LearnerBadgeController::class, 'award']);
-            Route::get( '/badges/status', [LearnerBadgeController::class, 'status']
-            );
+            // Route::post( '/badges/award', [LearnerBadgeController::class, 'award']);
+            // Route::get( '/badges/status', [LearnerBadgeController::class, 'status']);
         });
         // END Modules/modulesId
     });

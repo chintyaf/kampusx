@@ -65,6 +65,7 @@ use App\Http\Controllers\Api\LMS\LearningActivityController;
 use App\Http\Controllers\Api\LMS\ReadinessPredictionController;
 use App\Http\Controllers\Api\LMS\RecommendationController;
 use App\Http\Controllers\Api\AiContentController;
+use App\Http\Controllers\GenAIController;
 
 // ====================================================
 // LMS Microlearning Management
