@@ -3,11 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Middleware
-use App\Http\Middleware\CheckEventOrganizer;
-
 // Api Controllers
-use App\Http\Controllers\Api\PointController;
 use App\Http\Controllers\Api\EventAnnouncementController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\AuthController;
@@ -17,55 +13,19 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\EventMaterialController;
-use App\Http\Controllers\Api\Organizer\OrganizerEventController;
 use App\Http\Controllers\Api\Organizer\OrganizerLearningPathController;
-use App\Http\Controllers\Api\Organizer\OrganizerModuleController;
-use App\Http\Controllers\Api\Organizer\OrganizerLessonController;
+use App\Http\Controllers\Api\Organizer\OrganizerRequestController;
 use App\Http\Controllers\Api\EventTypeController;
 use App\Http\Controllers\Api\InstitutionController;
 use App\Http\Controllers\Api\CategoryController;
-use App\Http\Controllers\Api\Admin\AdminController;
-use App\Http\Controllers\Api\Admin\AdminOrganizerVerificationController;
-use App\Http\Controllers\Api\Admin\AdminInstitutionController;
-use App\Http\Controllers\Api\Organizer\OrganizerRequestController;
-use App\Http\Controllers\Api\Organizer\InstitutionMemberController;
-use App\Http\Controllers\Api\Admin\AdminUserController;
 use App\Http\Controllers\Api\NotificationController;
-
-// Event Dashboard Controllers
-use App\Http\Controllers\Api\EventDashboard\EventOverviewController;
-use App\Http\Controllers\Api\EventDashboard\EventParticipantController;
-use App\Http\Controllers\Api\EventDashboard\EventStationController;
-use App\Http\Controllers\Api\EventDashboard\EventStatusController;
-use App\Http\Controllers\Api\EventDashboard\EventCertificateController;
-
-// Event Dashboard Detail Controllers
-use App\Http\Controllers\Api\EventDashboard\DetailEvent\EventSessionController;
-use App\Http\Controllers\Api\EventDashboard\DetailEvent\EventSpeakerController;
-use App\Http\Controllers\Api\EventDashboard\DetailEvent\EventGeneralInfoController;
-use App\Http\Controllers\Api\EventDashboard\DetailEvent\EventLocationController;
-use App\Http\Controllers\Api\EventDashboard\DetailEvent\EventTicketController;
-use App\Http\Controllers\Api\EventDashboard\DetailEvent\EventSessionMaterialController;
-use App\Http\Controllers\Api\EventDashboard\EventAttendanceController;
-
-// use App\Http\Controllers\CommitteeController;
+use App\Http\Controllers\Api\AiContentController;
 use App\Http\Controllers\Api\CommitteeController;
 
-// LMS -- MICROLEARNING
-use App\Http\Controllers\Api\LMS\LearningPathController;
-use App\Http\Controllers\Api\LMS\ModuleController;
-use App\Http\Controllers\Api\LMS\LessonController;
-use App\Http\Controllers\Api\LMS\SkillController;
-use App\Http\Controllers\Api\LMS\LessonSkillController;
-use App\Http\Controllers\Api\LMS\EnrollmentController;
-use App\Http\Controllers\Api\LMS\QuizController;
-use App\Http\Controllers\Api\LMS\SrlForethoughtController;
-use App\Http\Controllers\Api\LMS\SrlReflectionController;
-use App\Http\Controllers\Api\LMS\LearningActivityController;
-use App\Http\Controllers\Api\LMS\ReadinessPredictionController;
-use App\Http\Controllers\Api\LMS\RecommendationController;
-use App\Http\Controllers\Api\AiContentController;
-use App\Http\Controllers\GenAIController;
+// Event Dashboard Controllers (dipakai route publik / peserta)
+use App\Http\Controllers\Api\EventDashboard\EventCertificateController;
+use App\Http\Controllers\Api\EventDashboard\EventAttendanceController;
+use App\Http\Controllers\Api\EventDashboard\DetailEvent\EventSessionMaterialController;
 
 // ====================================================
 // LMS Microlearning Management
@@ -190,6 +150,7 @@ Route::get('/v1/blockchain/polygonscan/{txHash}', [\App\Http\Controllers\Api\Blo
 Route::post('/v1/talents/matching', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'matchCandidates']);
 Route::post('/talents/matching', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'matchCandidates']);
 Route::post('/v1/talents/send-offer', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'sendRecruiterOffer']);
+
 // Learning Paths (Public / Learner Explore)
 Route::get('/learning-paths', [OrganizerLearningPathController::class, 'publicIndex']);
 Route::get('/learning-paths/{id}', [OrganizerLearningPathController::class, 'publicShow']);
@@ -210,9 +171,6 @@ Route::post('/v1/staff/scan', [\App\Http\Controllers\Api\StaffController::class,
 Route::post('/v1/staff/manual-checkin', [\App\Http\Controllers\Api\StaffController::class, 'manualCheckin']);
 Route::get('/v1/staff/search-tickets', [\App\Http\Controllers\Api\StaffController::class, 'searchTickets']);
 Route::post('/v1/staff/kiosk-scan', [\App\Http\Controllers\Api\StaffController::class, 'kioskScan']);
-// Route::middleware('attendance.window')->group(function () {
-
-// });
 
 
 // ==========================================
@@ -293,196 +251,21 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events/{id}/rewards/{rewardId}/redeem', [\App\Http\Controllers\Api\PointSystem\MemberRewardController::class, 'redeemReward']);
 
     // Peserta scan QR venue
-
     Route::post('/attendance/process', [EventAttendanceController::class, 'processAttendance']);
 
     Route::post('/attendance/venue-scan', [AttendanceController::class, 'venueScan']);
     Route::post('/attend-venue', [AttendanceController::class, 'attendVenue']);
+
     // Mendaftar jadi Organizer
     Route::get('/organizer-requests/status', [OrganizerRequestController::class, 'checkStatus']);
     Route::post('/organizer-requests/apply', [OrganizerRequestController::class, 'apply']);
-
-
-    // ==========================================
-    // --- ROLE: ORGANIZER & ADMIN ---
-    // ==========================================
-    Route::middleware('role:organizer,admin')->group(function () {
-
-        // General Events (Create, Update, Delete)
-        Route::post('/events', [EventController::class, 'store']);
-        Route::put('/events/{id}', [EventController::class, 'update'])->middleware(CheckEventOrganizer::class);
-        Route::delete('/events/{id}', [EventController::class, 'destroy'])->middleware(CheckEventOrganizer::class);
-        Route::get('/events/{id}/check-organizer', [EventController::class, 'checkOrganizer']);
-
-        // Group: Organizer Dashboard List
-        Route::prefix('organizer')->group(function () {
-            Route::get('/events-list', [OrganizerEventController::class, 'getOrgEvents']);
-            Route::get('/participants', [OrganizerEventController::class, 'getOrgParticipants']);
-            // Untuk melihat detail spesifik milik organizer
-            Route::get('/events/{id}', [OrganizerEventController::class, 'show']);
-
-            // Post-event Material Management
-            Route::get('/events/{id}/materials', [EventMaterialController::class, 'organizerIndex'])->middleware(CheckEventOrganizer::class);
-            Route::post('/events/{id}/materials', [EventMaterialController::class, 'store'])->middleware(CheckEventOrganizer::class);
-            Route::post('/events/{id}/materials/{materialId}', [EventMaterialController::class, 'update'])->middleware(CheckEventOrganizer::class);
-            Route::put('/events/{id}/materials/{materialId}', [EventMaterialController::class, 'update'])->middleware(CheckEventOrganizer::class);
-            Route::delete('/events/{id}/materials/{materialId}', [EventMaterialController::class, 'destroy'])->middleware(CheckEventOrganizer::class);
-
-            // Event Announcements Management
-            Route::get('/events/{id}/announcements', [EventAnnouncementController::class, 'organizerIndex'])->middleware(CheckEventOrganizer::class);
-            Route::post('/events/{id}/announcements', [EventAnnouncementController::class, 'store'])->middleware(CheckEventOrganizer::class);
-            Route::delete('/events/{id}/announcements/{announcementId}', [EventAnnouncementController::class, 'destroy'])->middleware(CheckEventOrganizer::class);
-
-            // ====================================================
-            // LMS Microlearning Management (Learning Path, Module, Lesson)
-            // ====================================================
-            Route::prefix('lms')->group(function () {
-                Route::apiResource('learning-paths', LearningPathController::class);
-                Route::apiResource('modules', ModuleController::class);
-                Route::apiResource('lessons', LessonController::class);
-                Route::apiResource('quiz', QuizController::class);
-                // Route::apiResource('skills', SkillController::class);
-                Route::apiResource('lesson-skills', LessonSkillController::class);
-
-
-                Route::apiResource('enrollments', EnrollmentController::class);
-
-                // API utk menerima Generative AI
-                // Generate and store Module with Lessons
-                Route::post(
-                    '/ai/generate-module',
-                    [AiContentController::class, 'storeModule']
-                );
-
-                // Generate and store Lesson inside existing Module
-                Route::post(
-                    '/modules/{module}/ai/generate-lesson',
-                    [AiContentController::class, 'storeLesson']
-                );
-                // API utk menerima Aktivitas Data
-                Route::apiResource('srl-forethoughts', SrlForethoughtController::class);
-                Route::apiResource('srl-reflections', SrlReflectionController::class);
-                Route::apiResource('learning-activities', LearningActivityController::class);
-                Route::apiResource('readiness-predictions', ReadinessPredictionController::class);
-                Route::apiResource('recommendations', RecommendationController::class);
-            });
-        });
-
-        // Endpoint: Organizer Kelola Tim Institusinya (Manage Institution Member)
-        Route::get('/institutions/{id}/members', [InstitutionMemberController::class, 'index']);
-        Route::post('/institutions/{id}/members', [InstitutionMemberController::class, 'store']);
-        Route::delete('/institutions/{id}/members/{userId}', [InstitutionMemberController::class, 'destroy']);
-
-        // Group: Event Dashboard (Manage Detail Event)
-        Route::delete('/events/{id}/materials/{materialId}', [EventMaterialController::class, 'destroy'])->middleware(CheckEventOrganizer::class);
-
-        // Status Event (Mengecek kekurangan, Publish, Draft, Archive)
-        Route::get('/events/{event}/status', [EventStatusController::class, 'index'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/status', [EventStatusController::class, 'update'])->middleware(CheckEventOrganizer::class);
-        Route::get('/events/{event}/check-status', [EventStatusController::class, 'getMissingData'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/publish', [EventStatusController::class, 'updatePublish'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/draft', [EventStatusController::class, 'updateDraft'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/artchived', [EventStatusController::class, 'updateArchive'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/cancel', [EventStatusController::class, 'updateCancel'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/ongoing', [EventStatusController::class, 'updateOngoing'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/post_event', [EventStatusController::class, 'updatePostEvent'])->middleware(CheckEventOrganizer::class);
-        Route::post('/events/{event}/completed', [EventStatusController::class, 'updateCompleted'])->middleware(CheckEventOrganizer::class);
-
-
-            // Group: Event Dashboard
-        Route::prefix('event-dashboard/{eventId}')
-        ->middleware([CheckEventOrganizer::class]) // Pindahkan middleware ke sini agar melindungi semua route di dalamnya
-        ->group(function () {
-
-            // 1. Detail Event (Info Utama)
-            Route::prefix('info-utama')->group(function () {
-                // General Info
-                Route::get('/', [EventGeneralInfoController::class, 'index']);
-                Route::post('/update', [EventGeneralInfoController::class, 'update']);
-
-                // Location
-                Route::get('/location', [EventLocationController::class, 'index']);
-                Route::post('/location', [EventLocationController::class, 'update']);
-
-                // Session
-                Route::get('/session', [EventSessionController::class, 'getSession']);
-                Route::post('/session', [EventSessionController::class, 'setSession']);
-
-                // Speaker
-                Route::get('/speaker', [EventSpeakerController::class, 'index']);
-                Route::post('/speaker', [EventSpeakerController::class, 'update']);
-                Route::delete('/speaker/{speakerId}', [EventSpeakerController::class, 'destroy']);
-
-                // Tickets
-                Route::get('/tickets', [EventTicketController::class, 'index']);
-                Route::post('/tickets', [EventTicketController::class, 'update']);
-            });
-
-            // 2. Dashboard Overview
-            Route::get('/overview', [EventOverviewController::class, 'getOverview']);
-            Route::patch('/toggle-attendance', [EventOverviewController::class, 'toggleAttendance']);
-            Route::get('/revenue-analytics', [EventOverviewController::class, 'getRevenueAnalytics']);
-            Route::get('/venue-qr', [EventOverviewController::class, 'getVenueQr']);
-            Route::get('/export-report', [EventOverviewController::class, 'exportReport']);
-
-            // 3. Participant / Ticket holders route
-            Route::get('/daftar-peserta', [EventParticipantController::class, 'index']);
-
-            // 4. Event Stations
-            Route::get('/stations', [EventStationController::class, 'index']);
-            Route::post('/stations', [EventStationController::class, 'store']);
-            // Saran: Ubah {id} menjadi {stationId} agar tidak bingung dengan {eventId} milik parent route
-            Route::put('/stations/{id}', [EventStationController::class, 'update']);
-            Route::delete('/stations/{id}', [EventStationController::class, 'destroy']);
-
-            Route::get('/attendance/links', [EventAttendanceController::class, 'getLinks']);
-            Route::get('/attendance/create-link', [EventAttendanceController::class, 'generateLink']);
-
-
-
-            // 5. Certificate Design Template
-            Route::get('/certificate', [EventCertificateController::class, 'show']);
-            Route::get('/certificate/background-file', [EventCertificateController::class, 'getBackground']);
-            Route::post('/certificate', [EventCertificateController::class, 'storeTemplate']);
-            Route::post('/certificate/upload-background', [EventCertificateController::class, 'uploadBackground']);
-            Route::delete('/certificate', [EventCertificateController::class, 'destroy']);
-
-            // 6. Post-Event Session Materials
-            Route::prefix('post-event')->group(function () {
-                Route::get('/sessions', [EventSessionMaterialController::class, 'getSessionsWithMaterials']);
-                Route::put('/sessions/{sessionId}/status', [EventSessionMaterialController::class, 'updateSessionStatus']);
-                Route::post('/sessions/{sessionId}/materials', [EventSessionMaterialController::class, 'storeMaterial']);
-                Route::delete('/sessions/{sessionId}/materials/{materialId}', [EventSessionMaterialController::class, 'destroyMaterial']);
-                Route::post('/sessions/{sessionId}/materials/reorder', [EventSessionMaterialController::class, 'reorderMaterials']);
-            });
-
-            // 7. Survey Analytics (Organizer view of participant responses)
-            Route::get('/survey-analytics', [\App\Http\Controllers\Api\SurveyController::class, 'getOrganizerAnalytics']);
-
-            // 8. Survey Form Builder (Organizer CRUD — create/manage custom survey)
-            Route::prefix('survey-form')->group(function () {
-                Route::get('/', [\App\Http\Controllers\Api\EventDashboard\SurveyFormController::class, 'show']);
-                Route::post('/', [\App\Http\Controllers\Api\EventDashboard\SurveyFormController::class, 'store']);
-                Route::put('/{surveyId}', [\App\Http\Controllers\Api\EventDashboard\SurveyFormController::class, 'update']);
-                Route::put('/{surveyId}/questions', [\App\Http\Controllers\Api\EventDashboard\SurveyFormController::class, 'syncQuestions']);
-                Route::delete('/{surveyId}', [\App\Http\Controllers\Api\EventDashboard\SurveyFormController::class, 'destroy']);
-            });
-
-            // 9. Kiosk Mode Point Scanner & Activities
-            Route::prefix('kiosk')->group(function () {
-                Route::post('/scan', [\App\Http\Controllers\Api\PointSystem\ActivityScannerController::class, 'scanTicket']);
-            });
-
-            // 10. Local Rewards Catalog CRUD & Redemption Management (Organizer)
-            Route::apiResource('/rewards', \App\Http\Controllers\Api\EventDashboard\OrganizerRewardController::class);
-            Route::get('/redemptions', [\App\Http\Controllers\Api\EventDashboard\OrganizerRewardController::class, 'listRedemptions']);
-            Route::patch('/redemptions/{redemptionId}/status', [\App\Http\Controllers\Api\EventDashboard\OrganizerRewardController::class, 'updateRedemptionStatus']);
-            Route::post('/points/reset', [\App\Http\Controllers\Api\EventDashboard\OrganizerRewardController::class, 'resetLocalPoints']);
-        });
-    });
-
-    // [Route EventStatusController telah dipindahkan ke dalam group role:organizer,admin agar aman dari akses partisipan]
 });
+
+// ==========================================
+// --- ROLE: ORGANIZER & ADMIN ---
+// Dipisah ke routes/api-organizer.php
+// ==========================================
+require __DIR__ . '/api-organizer.php';
 
 // ==========================================
 // --- ROLE: PANITIA (COMMITTEE) ---
@@ -505,60 +288,9 @@ Route::middleware(['auth:sanctum', 'role:committee,organizer'])->group(function 
 
 // ==========================================
 // --- ROLE: ADMIN PUSAT ---
+// Dipisah ke routes/api-admin.php
 // ==========================================
-Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
-    // 0. Dashboard Overview
-    Route::get('/admin/dashboard-overview', [AdminController::class, 'getDashboardOverview']);
-    Route::get('/admin/payment', [\App\Http\Controllers\PaymentController::class, 'apiDashboard']);
-
-    // 1. Organizer Management
-    Route::get('/admin/organizer-requests', [AdminOrganizerVerificationController::class, 'getOrganizerRequests']);
-    Route::post('/admin/organizer-requests/{id}/approve', [AdminOrganizerVerificationController::class, 'approveOrganizer']);
-
-
-    // 2. User Status Management
-    Route::post('/admin/users/{id}/status', [AdminController::class, 'changeUserStatus']);
-
-    // 3. Event Monitoring
-    Route::get('/admin/events', [AdminController::class, 'getEvents']);
-
-    // 4. Featured/Boost Event
-    Route::post('/admin/events/{id}/feature', [AdminController::class, 'toggleFeatureEvent']);
-
-    // 5. Create Institutions
-    Route::get('/admin/institutions', [AdminInstitutionController::class, 'index']);
-    Route::post('/admin/institutions', [AdminInstitutionController::class, 'store']);
-    Route::put('/admin/institutions/{id}', [AdminInstitutionController::class, 'update']);
-    Route::delete('/admin/institutions/{id}', [AdminInstitutionController::class, 'destroy']);
-
-    // 6. Master Data Kategori
-    Route::post('/admin/categories', [CategoryController::class, 'store']);
-    Route::put('/admin/categories/{id}', [CategoryController::class, 'update']);
-    Route::delete('/admin/categories/{id}', [CategoryController::class, 'destroy']);
-
-    // 7. Master Data Tipe Event
-    Route::post('/admin/event-types', [EventTypeController::class, 'store']);
-    Route::put('/admin/event-types/{id}', [EventTypeController::class, 'update']);
-    Route::delete('/admin/event-types/{id}', [EventTypeController::class, 'destroy']);
-
-    // 8. User Management CRUD
-    Route::get('/admin/users', [AdminUserController::class, 'index']);
-    Route::post('/admin/users', [AdminUserController::class, 'store']);
-    Route::put('/admin/users/{id}', [AdminUserController::class, 'update']);
-    Route::delete('/admin/users/{id}', [AdminUserController::class, 'destroy']);
-
-    Route::resource('categories', CategoryController::class);
-    Route::resource('event-types', EventTypeController::class);
-    Route::resource('institutions', InstitutionController::class);
-
-    // 9. Gamifikasi Event (Admin Sisi)
-    Route::apiResource('admin/activities', \App\Http\Controllers\Api\Admin\ActivityController::class);
-    Route::apiResource('admin/global-rewards', \App\Http\Controllers\Api\Admin\GlobalRewardController::class);
-    Route::get('admin/conversion-rules', [\App\Http\Controllers\Api\Admin\ConversionRuleController::class, 'index']);
-    Route::post('admin/conversion-rules', [\App\Http\Controllers\Api\Admin\ConversionRuleController::class, 'update']);
-
-});
-
+require __DIR__ . '/api-admin.php';
 
 // ==========================================
 // 3. MISC / GLOBAL ENDPOINTS

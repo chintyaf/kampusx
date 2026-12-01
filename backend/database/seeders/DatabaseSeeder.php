@@ -36,8 +36,8 @@ class DatabaseSeeder extends Seeder
             // SurveySeeder::class,         // NEW: surveys + questions
 
             // // Level 3-5: transaksi & registrasi
-            // EventRegistrationSeeder::class,  // cek: sudah isi orders, order_items, tickets?
-            // PointSeeder::class,          // NEW: rewards, point_transactions, redemption_history
+            EventRegistrationSeeder::class,  // cek: sudah isi orders, order_items, tickets?
+            PointSeeder::class,          // NEW: rewards, point_transactions, redemption_history
 
             // // Level 6: kehadiran & jawaban survey
             // AttendanceSeeder::class,     // NEW
@@ -45,6 +45,18 @@ class DatabaseSeeder extends Seeder
 
             // // LMS (level 3-8)
             // UserSkillScoreSeeder::class,
+
+            // ── Level 6: data user LMS (urutan = rantai dependensi) ──
+            // LMSProgressSeeder::class,        // NEW: enrollments, learning_histories, learning_activities
+            // LMSQuizAttemptSeeder::class,     // NEW: quiz_attempts, quiz_answers
+            // LMSCompletionSeeder::class,      // NEW: learning_completions
+            // LMSAchievementSeeder::class,     // NEW: lms_user_badges, lms_user_certificates
+            // LMSReadinessSeeder::class,       // NEW: readiness_predictions
+            // LMSSrlSessionSeeder::class,      // NEW: srl_learning_sessions, srl_session_materials
+
+            // ── Level 7: turunan (dihitung dari data di atas) ──
+            // UserSkillScoreSeeder::class,     // butuh completion + quiz attempt + attendance
+            // LMSRecommendationSeeder::class,  // NEW: butuh user_skill_scores
         ]);
     }
 }
