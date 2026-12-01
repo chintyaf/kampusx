@@ -1,17 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
-import { Container, Button, Navbar, Nav, Offcanvas } from 'react-bootstrap';
+import { Button, Navbar, Nav, Offcanvas } from 'react-bootstrap';
 import {
-	Search,
-	MapPin,
-	Crosshair,
-	MonitorPlay,
-	Clock,
 	Home,
 	Compass,
+	MonitorPlay,
+	Trophy,
+	Medal,
+	Briefcase,
+	Users,
 	Heart,
 	Ticket,
-	Info,
+	Gift,
 	LogIn,
 	UserPlus,
 	Menu,
@@ -21,10 +21,7 @@ import {
 	Award,
 	ShieldCheck,
 	LogOut,
-	Gift,
 	GraduationCap,
-	Trophy,
-	Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import NotificationDropdown from '../../components/NotificationDropdown';
@@ -33,6 +30,81 @@ import LogoKampusX from '../../assets/images/logo/Logo_KampusX.svg';
 import LogoTab from '../../assets/images/logo/Logo_Tab.png';
 import userImg from '../../assets/images/user-placeholder.avif';
 import ProfileDropdown from './Navbar/ProfileDropdown';
+
+// === NAV CONFIG (single source of truth for desktop + mobile) ===
+// desktop: false  -> hidden on desktop bar (still shown in mobile drawer)
+// mobileLabel     -> optional different label in the drawer
+const PUBLIC_LINKS = [
+	{ to: '/', label: 'Home', icon: Home, end: true, desktop: false },
+	{ to: '/explore-events', label: 'Eksplor Event', icon: Compass },
+	{ to: '/explore-microlearning', label: 'Eksplor Kelas', icon: MonitorPlay },
+	{ to: '/gamification', label: 'Gamifikasi', icon: Trophy },
+	{ to: '/leaderboard', label: 'Leaderboard', icon: Medal },
+	{ to: '/my-portfolio', label: 'Portofolio', icon: Briefcase },
+	{
+		to: '/recruiter/dashboard',
+		label: 'Rekruter',
+		mobileLabel: 'Portal Rekruter',
+		icon: Users,
+	},
+	// { to: '/talents', label: 'Talent', mobileLabel: 'Direktori Talent', icon: Users },
+];
+
+const AUTH_LINKS = [
+	{ to: '/bookmarks', label: 'Bookmark', icon: Heart },
+	{ to: '/my-tickets', label: 'Tiket Saya', icon: Ticket },
+	{ to: '/rewards', label: 'Reward', icon: Gift },
+];
+
+// === STYLING ===
+const linkStyle = ({ isActive }) => ({
+	fontSize: '12px',
+	fontWeight: isActive ? 700 : 500,
+	color: isActive ? 'var(--color-primary, #00699E)' : 'var(--color-text, #0f172a)',
+	borderBottom: isActive ? '2px solid var(--color-primary, #00699E)' : '2px solid transparent',
+	padding: '6px 4px',
+	transition: 'all 0.2s ease',
+	textDecoration: 'none',
+});
+
+const mobileLinkStyle = ({ isActive }) => ({
+	fontSize: '15px',
+	fontWeight: isActive ? 700 : 500,
+	color: isActive ? 'var(--color-primary, #00699E)' : 'var(--color-text, #0f172a)',
+	background: isActive ? 'var(--bahama-blue-50, #e6f2ff)' : 'transparent',
+	borderRadius: '8px',
+	padding: '10px 16px',
+	display: 'flex',
+	alignItems: 'center',
+	gap: '12px',
+	transition: 'all 0.2s ease',
+	textDecoration: 'none',
+});
+
+const outlineBtnStyle = {
+	fontSize: '12px',
+	fontWeight: 600,
+	background: '#fff',
+	color: 'var(--color-text)',
+	border: '1px solid var(--color-border)',
+	borderRadius: 8,
+};
+
+const darkBtnStyle = {
+	fontSize: '12px',
+	fontWeight: 600,
+	backgroundColor: 'var(--color-text)',
+	border: 'none',
+	borderRadius: 8,
+};
+
+const mobileAuthBtnLayout = {
+	padding: '10px 0',
+	display: 'flex',
+	alignItems: 'center',
+	justifyContent: 'center',
+	gap: 8,
+};
 
 const NavbarPublic = () => {
 	// === AUTH STATE ===
@@ -50,137 +122,48 @@ const NavbarPublic = () => {
 		navigate('/');
 	};
 
-	// === DROPDOWN STATE ===
-	const [showLocDropdown, setShowLocDropdown] = useState(false);
-	const dropdownRef = useRef(null);
+	const isOrganizer = user?.role === 'admin' || user?.role === 'organizer';
 
-	// Fungsi tutup dropdown kalau klik di luar
-	useEffect(() => {
-		const handleClickOutside = (event) => {
-			if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-				setShowLocDropdown(false);
-			}
-		};
-		document.addEventListener('mousedown', handleClickOutside);
-		return () => document.removeEventListener('mousedown', handleClickOutside);
-	}, []);
-
-	// Fungsi Lokasi
-	const handleGetCurrentLocation = () => {
-		setShowLocDropdown(false);
-		if (navigator.geolocation) {
-			navigator.geolocation.getCurrentPosition(
-				(position) => {
-					alert(
-						`Lokasi didapatkan! Lat: ${position.coords.latitude}, Lng: ${position.coords.longitude}`,
-					);
-				},
-				(error) => alert('Gagal mendapatkan lokasi.'),
-			);
-		} else {
-			alert('Browser tidak mendukung Geolocation.');
-		}
-	};
-
-	// === STYLING ===
-	const linkStyle = ({ isActive }) => ({
-		fontSize: '12px',
-		fontWeight: isActive ? 700 : 500,
-		color: isActive ? 'var(--color-primary, #00699E)' : 'var(--color-text, #0f172a)',
-		borderBottom: isActive
-			? '2px solid var(--color-primary, #00699E)'
-			: '2px solid transparent',
-		padding: '6px 4px',
-		transition: 'all 0.2s ease',
-		textDecoration: 'none',
-	});
-
-	const mobileLinkStyle = ({ isActive }) => ({
-		fontSize: '15px',
-		fontWeight: isActive ? 700 : 500,
-		color: isActive ? 'var(--color-primary, #00699E)' : 'var(--color-text, #0f172a)',
-		background: isActive ? 'var(--bahama-blue-50, #e6f2ff)' : 'transparent',
-		borderRadius: '8px',
-		padding: '10px 16px',
-		display: 'flex',
-		alignItems: 'center',
-		gap: '12px',
-		transition: 'all 0.2s ease',
-		textDecoration: 'none',
-	});
+	// Reusable mobile drawer link
+	const MobileLink = ({ to, icon: Icon, label, end, iconClass }) => (
+		<NavLink to={to} style={mobileLinkStyle} onClick={handleClose} end={end}>
+			<Icon size={18} className={iconClass} />
+			<span>{label}</span>
+		</NavLink>
+	);
 
 	return (
 		<Navbar expand="lg" className="bg-white border-bottom shadow-sm sticky-top py-2">
-			<Container className="px-4 d-flex align-items-center justify-content-between">
+			<div className="w-100 d-flex align-items-center gap-3 px-3 px-md-4">
 				{/* Brand Logo */}
 				<Navbar.Brand as={Link} to="/" className="d-flex align-items-center me-0">
 					<img src={LogoKampusX} alt="KampusX" style={{ width: '100px' }} />
 				</Navbar.Brand>
 
 				{/* Desktop Navigation Links */}
-				<Nav className="d-none d-lg-flex mx-auto gap-4 align-items-center">
-					{/* <NavLink to="/" style={linkStyle} end>
-						Home
-					</NavLink> */}
-					<NavLink to="/explore-events" style={linkStyle}>
-						Eksplor Event
-					</NavLink>
-					<NavLink to="/explore-microlearning" style={linkStyle}>
-						Eksplor Kelas
-					</NavLink>
-					<NavLink to="/gamification" style={linkStyle}>
-						Gamifikasi
-					</NavLink>
-					{/* <NavLink to="/rewards" style={linkStyle}>
-						Reward AI
-					</NavLink> */}
-					<NavLink to="/leaderboard" style={linkStyle}>
-						Leaderboard
-					</NavLink>
-					<NavLink to="/my-portfolio" style={linkStyle}>
-						Portofolio
-					</NavLink>
-					<NavLink to="/recruiter/dashboard" style={linkStyle}>
-						Rekruter
-					</NavLink>
-					{/* <NavLink to="/talents" style={linkStyle}>
-						Talent
-					</NavLink> */}
-					{user && (
-						<>
-							<NavLink to="/bookmarks" style={linkStyle}>
-								Bookmark
+				<Nav className="d-none d-lg-flex gap-4 align-items-center ms-lg-3">
+					{PUBLIC_LINKS.filter((l) => l.desktop !== false).map((l) => (
+						<NavLink key={l.to} to={l.to} style={linkStyle} end={l.end}>
+							{l.label}
+						</NavLink>
+					))}
+					{user &&
+						AUTH_LINKS.map((l) => (
+							<NavLink key={l.to} to={l.to} style={linkStyle}>
+								{l.label}
 							</NavLink>
-							<NavLink to="/my-tickets" style={linkStyle}>
-								Tiket Saya
-							</NavLink>
-							<NavLink to="/rewards" style={linkStyle}>
-								Reward
-							</NavLink>
-						</>
-					)}
-					{/* <NavLink to="/about" style={linkStyle}>
-						Tentang Kami
-					</NavLink> */}
+						))}
 				</Nav>
 
 				{/* Desktop Actions */}
-				<div className="d-none d-lg-flex align-items-center gap-2">
+				<div className="d-none d-lg-flex align-items-center gap-2 ms-auto">
 					{!user ? (
 						<>
 							<Button
 								as={Link}
 								to="/register"
 								variant="light"
-								style={{
-									fontSize: '12px',
-									fontWeight: 600,
-									background: '#fff',
-									color: 'var(--color-text)',
-									border: '1px solid var(--color-border)',
-									borderRadius: 8,
-									padding: '6px 16px',
-								}}
+								style={{ ...outlineBtnStyle, padding: '6px 16px' }}
 							>
 								Daftar
 							</Button>
@@ -188,14 +171,7 @@ const NavbarPublic = () => {
 								as={Link}
 								to="/login"
 								variant="dark"
-								style={{
-									fontSize: '12px',
-									fontWeight: 600,
-									backgroundColor: 'var(--color-text)',
-									border: 'none',
-									borderRadius: 8,
-									padding: '6px 16px',
-								}}
+								style={{ ...darkBtnStyle, padding: '6px 16px' }}
 							>
 								Masuk
 							</Button>
@@ -208,42 +184,22 @@ const NavbarPublic = () => {
 					)}
 				</div>
 
-				{/* Mobile Controls (Only Bell Lonceng and Hamburger Menu) */}
-				<div className="d-flex d-lg-none align-items-center gap-2">
+				{/* Mobile Controls (Bell + Hamburger) */}
+				<div className="d-flex d-lg-none align-items-center gap-2 ms-auto">
 					{user && <NotificationDropdown />}
 					<Button
 						variant="light"
 						onClick={handleShow}
 						className="border-0 p-1"
 						style={{ background: 'transparent' }}
+						aria-label="Buka menu"
 					>
 						<Menu size={24} className="text-dark" />
 					</Button>
 				</div>
+			</div>
 
-				{/* === CONDITIONAL RENDERING AUTH (Desktop) ===
-				<div className="d-none d-lg-block">
-					{user ? (
-						<ProfileDropdown />
-					) : (
-						// JIKA USER GUEST: Tampilkan Tombol Masuk
-						<Link to="/login">
-							<Button
-								className="px-4 fw-semibold border-0"
-								style={{
-									backgroundColor: "var(--color-primary)",
-									fontSize: "var(--font-sm)",
-									borderRadius: "6px",
-								}}
-							>
-								Masuk
-							</Button>
-						</Link>
-					)}
-				</div> */}
-			</Container>
-
-			{/* Mobile Offcanvas Drawer (Sidebar Menu) */}
+			{/* Mobile Offcanvas Drawer */}
 			<Offcanvas
 				show={showMobileMenu}
 				onHide={handleClose}
@@ -262,85 +218,27 @@ const NavbarPublic = () => {
 					<div className="w-100">
 						{/* Navigation Links */}
 						<Nav className="flex-column gap-2">
-							<NavLink to="/" style={mobileLinkStyle} onClick={handleClose} end>
-								<Home size={18} />
-								<span>Home</span>
-							</NavLink>
-							<NavLink
-								to="/explore-events"
-								style={mobileLinkStyle}
-								onClick={handleClose}
-							>
-								<Compass size={18} />
-								<span>Eksplor Event</span>
-							</NavLink>
-							<NavLink to="/gamification" style={mobileLinkStyle} onClick={handleClose}>
-								<Trophy size={18} />
-								<span>Gamifikasi</span>
-							</NavLink>
-							<NavLink to="/rewards" style={mobileLinkStyle} onClick={handleClose}>
-								<Gift size={18} />
-								<span>Reward</span>
-							</NavLink>
-							<NavLink to="/my-portfolio" style={mobileLinkStyle} onClick={handleClose}>
-								<Award size={18} />
-								<span>Portofolio</span>
-							</NavLink>
-							<NavLink to="/recruiter/dashboard" style={mobileLinkStyle} onClick={handleClose}>
-								<Users size={18} />
-								<span>Portal Rekruter</span>
-							</NavLink>
-							<NavLink
-								to="/leaderboard"
-								style={mobileLinkStyle}
-								onClick={handleClose}
-							>
-								<Trophy size={18} />
-								<span>Leaderboard</span>
-							</NavLink>
-							{/* <NavLink
-								to="/talents"
-								style={mobileLinkStyle}
-								onClick={handleClose}
-							>
-								<Users size={18} />
-								<span>Direktori Talent</span>
-							</NavLink> */}
-							{user && (
-								<>
-									<NavLink
-										to="/bookmarks"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<Heart size={18} />
-										<span>Bookmark</span>
-									</NavLink>
-									<NavLink
-										to="/my-tickets"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<Ticket size={18} />
-										<span>Tiket Saya</span>
-									</NavLink>
-									<NavLink
-										to="/rewards"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<Gift size={18} />
-										<span>Reward Global</span>
-									</NavLink>
-								</>
-							)}
-							{/* <NavLink to="/about" style={mobileLinkStyle} onClick={handleClose}>
-                                <Info size={18} />
-                                <span>Tentang Kami</span>
-                            </NavLink> */}
+							{PUBLIC_LINKS.map((l) => (
+								<MobileLink
+									key={l.to}
+									to={l.to}
+									icon={l.icon}
+									label={l.mobileLabel || l.label}
+									end={l.end}
+								/>
+							))}
+							{user &&
+								AUTH_LINKS.map((l) => (
+									<MobileLink
+										key={l.to}
+										to={l.to}
+										icon={l.icon}
+										label={l.label}
+									/>
+								))}
 						</Nav>
 
-						{/* Unified User Profile & Account Menu in Mobile Sidebar */}
+						{/* User Profile & Account Menu */}
 						{user && (
 							<div className="mt-4 pt-4 border-top">
 								<div className="d-flex align-items-center gap-3 px-3 mb-3">
@@ -371,60 +269,46 @@ const NavbarPublic = () => {
 								</div>
 
 								<Nav className="flex-column gap-1">
-									<NavLink
+									<MobileLink
 										to={`/profile/${user.id}`}
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<User size={18} />
-										<span>Profil Saya</span>
-									</NavLink>
-									<NavLink
+										icon={User}
+										label="Profil Saya"
+									/>
+									<MobileLink
 										to="/settings"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<Settings size={18} />
-										<span>Pengaturan Akun</span>
-									</NavLink>
-									<NavLink
+										icon={Settings}
+										label="Pengaturan Akun"
+									/>
+									<MobileLink
 										to="/learning"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<GraduationCap size={18} className="text-primary" />
-										<span>Learning Dashboard</span>
-									</NavLink>
+										icon={GraduationCap}
+										label="Learning Dashboard"
+										iconClass="text-primary"
+									/>
 
-									{user.role === 'admin' || user.role === 'organizer' ? (
-										<NavLink
+									{isOrganizer ? (
+										<MobileLink
 											to="/organizer/dashboard"
-											style={mobileLinkStyle}
-											onClick={handleClose}
-										>
-											<LayoutDashboard size={18} className="text-primary" />
-											<span>Masuk Organizer</span>
-										</NavLink>
+											icon={LayoutDashboard}
+											label="Masuk Organizer"
+											iconClass="text-primary"
+										/>
 									) : (
-										<NavLink
+										<MobileLink
 											to="/apply-organizer"
-											style={mobileLinkStyle}
-											onClick={handleClose}
-										>
-											<Award size={18} className="text-success" />
-											<span>Daftar Organizer</span>
-										</NavLink>
+											icon={Award}
+											label="Daftar Organizer"
+											iconClass="text-success"
+										/>
 									)}
 
 									{user.role === 'admin' && (
-										<NavLink
+										<MobileLink
 											to="/admin/dashboard"
-											style={mobileLinkStyle}
-											onClick={handleClose}
-										>
-											<ShieldCheck size={18} className="text-warning" />
-											<span>Masuk Admin</span>
-										</NavLink>
+											icon={ShieldCheck}
+											label="Masuk Admin"
+											iconClass="text-warning"
+										/>
 									)}
 
 									<hr className="my-2 opacity-10" />
@@ -443,7 +327,7 @@ const NavbarPublic = () => {
 						)}
 					</div>
 
-					{/* Guest Mobile Buttons at Bottom */}
+					{/* Guest Buttons at Bottom */}
 					{!user && (
 						<div className="d-flex flex-column gap-2 mt-4 w-100">
 							<Button
@@ -451,18 +335,7 @@ const NavbarPublic = () => {
 								to="/login"
 								variant="dark"
 								onClick={handleClose}
-								style={{
-									fontSize: '12px',
-									fontWeight: 600,
-									backgroundColor: 'var(--color-text)',
-									border: 'none',
-									borderRadius: 8,
-									padding: '10px 0',
-									display: 'flex',
-									alignItems: 'center',
-									justifyContent: 'center',
-									gap: 8,
-								}}
+								style={{ ...darkBtnStyle, ...mobileAuthBtnLayout }}
 							>
 								<LogIn size={16} />
 								<span>Masuk</span>
@@ -472,19 +345,7 @@ const NavbarPublic = () => {
 								to="/register"
 								variant="light"
 								onClick={handleClose}
-								style={{
-									fontSize: '12px',
-									fontWeight: 600,
-									background: '#fff',
-									color: 'var(--color-text)',
-									border: '1px solid var(--color-border)',
-									borderRadius: 8,
-									padding: '10px 0',
-									display: 'flex',
-									alignItems: 'center',
-									justifyContent: 'center',
-									gap: 8,
-								}}
+								style={{ ...outlineBtnStyle, ...mobileAuthBtnLayout }}
 							>
 								<UserPlus size={16} />
 								<span>Daftar</span>

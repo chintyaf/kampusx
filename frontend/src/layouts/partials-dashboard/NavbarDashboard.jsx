@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation, Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../../context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
 
-import userImg from '../../../assets/images/user-placeholder.avif';
-import EventStatusDropdown from '../../../components/event/EventStatusDropdown';
-import NotificationDropdown from '../../../components/NotificationDropdown';
-import LogoKampusX from '../../../assets/images/logo/Logo_KampusX.svg';
+import userImg from '@/assets/images/user-placeholder.avif';
+import EventStatusDropdown from '@/components/event/EventStatusDropdown';
+import NotificationDropdown from '@/components/NotificationDropdown';
+import LogoKampusX from '@/assets/images/logo/Logo_KampusX.svg';
 import { Menu, ShieldCheck, Building2, CalendarDays, LogOut } from 'lucide-react';
 
-import ContextChip from './ContextChip';
-import ProfileDropdown from './ProfileDropdown';
+import ContextChip from './Navbar/ContextChip';
+import ProfileDropdown from './Navbar/ProfileDropdown';
 
 // Terima props dari DashboardLayout
-const Navbar = ({ eventId, toggleSidebar, showToggleBtn }) => {
+const NavbarDashboard = ({ eventId, toggleSidebar, showToggleBtn }) => {
 	const location = useLocation();
 	const { pathname } = location;
 
@@ -92,9 +92,7 @@ const Navbar = ({ eventId, toggleSidebar, showToggleBtn }) => {
 							to="/organizer/buat-acara"
 							className="text-decoration-none d-none d-sm-block"
 						>
-							<button className="btn btn-primary px-3 py-1">
-								Buat Event
-							</button>
+							<button className="btn btn-primary px-3 py-1">Buat Event</button>
 						</NavLink>
 					)}
 
@@ -105,4 +103,4 @@ const Navbar = ({ eventId, toggleSidebar, showToggleBtn }) => {
 	);
 };
 
-export default Navbar;
+export default NavbarDashboard;

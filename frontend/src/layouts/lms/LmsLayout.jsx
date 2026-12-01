@@ -1,7 +1,6 @@
 import React from 'react';
 import { Outlet, useLocation, matchPath } from 'react-router-dom';
-import NavbarMember from '../partials-dashboard/NavbarMember.jsx';
-import NavbarLesson from '../partials-dashboard/NavbarLesson.jsx';
+import NavbarPublic from '../partials-dashboard/NavbarPublic.jsx';
 import Footer from '../partials-dashboard/Footer';
 import SRLModal from '@/components/lms/srl-modal/SRLModal';
 import SRLTriggerButton from '@/components/lms/srl-modal/SRLTriggerButton';
@@ -37,7 +36,7 @@ const LMSContent = () => {
 			}}
 		>
 			{/* Sembunyikan Navbar jika di halaman Quiz */}
-			{!isQuizPage && (isLessonPage ? <NavbarLesson /> : <NavbarMember />)}
+			<NavbarPublic />
 
 			<main
 				style={{

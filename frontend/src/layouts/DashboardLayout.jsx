@@ -5,7 +5,8 @@ import { useLoading } from '../context/LoadingContext';
 import { useParams } from 'react-router-dom';
 
 import Sidebar from './partials-dashboard/Sidebar.jsx';
-import Navbar from './partials-dashboard/Navbar';
+// import NavbarDashboard from './partials-dashboard/NavbarDashboard';
+import NavbarDashboard from './partials-dashboard/NavbarDashboard';
 
 import { Toaster } from 'react-hot-toast';
 
@@ -21,7 +22,7 @@ const DashboardLayout = () => {
 	const { isPageLoading, setIsPageLoading } = useLoading();
 	const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-	// 1. Definisikan kondisi (Sama dengan di Navbar)
+	// 1. Definisikan kondisi (Sama dengan di NavbarDashboard)
 	const isAdmin = pathname.startsWith('/admin');
 	const isInsideEvent = /^\/organizer\/[^/]+\/event-dashboard/.test(pathname);
 	const isOrganizer = pathname.startsWith('/organizer') && !isInsideEvent;
@@ -48,8 +49,8 @@ const DashboardLayout = () => {
 				backgroundColor: 'red',
 			}}
 		>
-			{/* Kirim state dan toggle ke Navbar */}
-			<Navbar
+			{/* Kirim state dan toggle ke NavbarDashboard */}
+			<NavbarDashboard
 				eventId={eventId}
 				toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
 				showToggleBtn={showSidebar}

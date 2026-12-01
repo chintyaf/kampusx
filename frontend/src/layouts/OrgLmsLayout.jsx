@@ -5,7 +5,7 @@ import { useLoading } from '../context/LoadingContext.jsx';
 import { useParams } from 'react-router-dom';
 
 import Sidebar from './partials-dashboard/Sidebar.jsx';
-import Navbar from './partials-dashboard/Navbar/index.jsx';
+import NavbarDashboard from './partials-dashboard/NavbarDashboard';
 
 import { Toaster } from 'react-hot-toast';
 
@@ -21,7 +21,7 @@ const OrgLmsLayout = () => {
 	const { isPageLoading, setIsPageLoading } = useLoading();
 	const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-	// 1. Definisikan kondisi (Sama dengan di Navbar)
+	// 1. Definisikan kondisi (Sama dengan di NavbarDashboard)
 	const isAdmin = pathname.startsWith('/admin');
 	const isInsideEvent = /^\/organizer\/[^/]+\/event-dashboard/.test(pathname);
 	const isOrganizer = pathname.startsWith('/organizer') && !isInsideEvent;
@@ -38,7 +38,7 @@ const OrgLmsLayout = () => {
 		sidebarType = 'organizer';
 	}
 	// Kondisi kapan sidebar benar-benar dirender
-	const showSidebar = pathname !== '/' && !pathname.includes('buat-acara') && !isModuleEditor;;
+	const showSidebar = pathname !== '/' && !pathname.includes('buat-acara') && !isModuleEditor;
 
 	return (
 		<div
@@ -49,8 +49,8 @@ const OrgLmsLayout = () => {
 				backgroundColor: 'red',
 			}}
 		>
-			{/* Kirim state dan toggle ke Navbar */}
-			<Navbar
+			{/* Kirim state dan toggle ke NavbarDashboard */}
+			<NavbarDashboard
 				eventId={eventId}
 				toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
 				showToggleBtn={showSidebar}

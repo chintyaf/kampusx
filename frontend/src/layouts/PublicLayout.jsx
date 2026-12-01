@@ -5,7 +5,7 @@ import { useLoading } from '../context/LoadingContext';
 import { useParams } from 'react-router-dom';
 
 import Sidebar from './partials-dashboard/Sidebar.jsx';
-import Navbar from './partials-dashboard/Navbar';
+import NavbarDashboard from './partials-dashboard/NavbarDashboard';
 
 import { Toaster } from 'react-hot-toast';
 
@@ -21,7 +21,7 @@ const PublicLayout = () => {
 	const { isPageLoading, setIsPageLoading } = useLoading();
 	const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-	// 1. Definisikan kondisi (Sama dengan di Navbar)
+	// 1. Definisikan kondisi (Sama dengan di NavbarDashboard)
 	const isAdmin = pathname.startsWith('/admin');
 	const isInsideEvent = /^\/organizer\/[^/]+\/event-dashboard/.test(pathname);
 	const isOrganizer = pathname.startsWith('/organizer') && !isInsideEvent;
@@ -49,9 +49,10 @@ const PublicLayout = () => {
 				height: '100vh',
 				overflow: 'hidden',
 				backgroundColor: 'red',
-			}}>
-			{/* Kirim state dan toggle ke Navbar */}
-			<Navbar
+			}}
+		>
+			{/* Kirim state dan toggle ke NavbarDashboard */}
+			<NavbarDashboard
 				eventId={eventId}
 				toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
 				showToggleBtn={showSidebar}
@@ -62,7 +63,8 @@ const PublicLayout = () => {
 				style={{
 					overflow: 'hidden',
 					height: '100vh',
-				}}>
+				}}
+			>
 				{showSidebar && (
 					<Sidebar
 						type={sidebarType}
@@ -79,7 +81,8 @@ const PublicLayout = () => {
 						flex: 1,
 						overflowY: 'auto',
 						position: 'relative',
-					}}>
+					}}
+				>
 					{isPageLoading && (
 						<>
 							<div
@@ -115,7 +118,10 @@ const PublicLayout = () => {
 							</div>
 						</>
 					)}
-					<Toaster position="top-right" containerStyle={{ top: 100, right: 40, zIndex: 99999 }} />
+					<Toaster
+						position="top-right"
+						containerStyle={{ top: 100, right: 40, zIndex: 99999 }}
+					/>
 
 					<Outlet
 						context={{

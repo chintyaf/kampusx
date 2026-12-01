@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Outlet, useParams } from 'react-router-dom';
 import LmsEditorSidebar from './LmsEditorSidebar';
-import Navbar from '@/layouts/partials-dashboard/Navbar';
+import NavbarDashboard from '@/layouts/partials-dashboard/NavbarDashboard';
 import api from '@/api/axios';
 import { notify } from '@/utils/notify';
 import { Spinner } from 'react-bootstrap';
@@ -36,7 +36,7 @@ const LmsEditorLayout = () => {
 
 	return (
 		<div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-			<Navbar />
+			<NavbarDashboard />
 
 			<div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
 				<LmsEditorSidebar
@@ -48,10 +48,7 @@ const LmsEditorLayout = () => {
 				/>
 
 				{/* Area konten: halaman Module / Lesson / Kuis masuk lewat Outlet */}
-				<main
-					style={{ flex: 1, overflowY: 'auto', background: '#f7f8fa' }}
-					className="p-5"
-				>
+				<main style={{ flex: 1, overflowY: 'auto', background: '#f7f8fa' }} className="p-5">
 					{loading && !module ? (
 						<div
 							className="d-flex justify-content-center align-items-center"

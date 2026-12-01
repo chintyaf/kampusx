@@ -1,7 +1,5 @@
 // src/layouts/DashboardLayout.jsx
 import { Outlet, Link } from 'react-router-dom';
-import Sidebar from './partials-dashboard/Sidebar.jsx'; // Komponen sidebar Anda
-import Navbar from './partials-dashboard/Navbar';
 
 import NavbarPublic from './partials-dashboard/NavbarPublic.jsx'; // Komponen header public
 import Footer from './partials-dashboard/Footer';
