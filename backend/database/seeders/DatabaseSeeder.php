@@ -24,10 +24,11 @@ class DatabaseSeeder extends Seeder
 
             // Level 1-2: user & event
             UserSeeder::class,
+            DemoAccountSeeder::class,
             EventSeeder::class,
             PublishedEventSeeder::class,
 
-            LMSSeeder::class, 
+            LMSSeeder::class,
 
             // // Level 3-4: isi event (sesi, speaker, tiket, materi, survey)
             // EventMaterialSeeder::class,
