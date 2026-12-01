@@ -3,7 +3,7 @@ import { Row, Col } from 'react-bootstrap';
 import { ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { mockRecommendedModules } from '../../data/learningMockData';
-import LmsCard from './LmsCard';
+import LmsCard from '@/components/lms/LmsCard';
 
 const RecommendedModules = ({
 	modules = mockRecommendedModules,

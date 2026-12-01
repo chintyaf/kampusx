@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -67,6 +66,10 @@ return new class extends Migration
             $table->foreignId('learning_path_id')->constrained()->cascadeOnDelete();
             $table->foreignId('completion_id')->constrained('learning_completions')->cascadeOnDelete();
             $table->string('certificate_number', 100)->unique();
+
+            $table->string('title', 200)->nullable();
+            $table->text('description')->nullable();
+            $table->string('file_path', 500)->nullable();
 
             $table->timestamp('issued_at')->nullable();
 

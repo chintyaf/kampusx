@@ -2,7 +2,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Row, Col } from 'react-bootstrap';
 import Icon from './Icon';
-import LmsGridCard from '@/components/lms/LmsGridCard';
+import LmsCard from '@/components/lms/LmsCard';
+
 
 const RecommendedModules = ({ modules = [], onOpen, onExploreAll }) => {
 	const navigate = useNavigate();
@@ -34,7 +35,7 @@ const RecommendedModules = ({ modules = [], onOpen, onExploreAll }) => {
 				<Row className="g-3">
 					{modules.map((m) => (
 						<Col key={m.id} xs={12} md={6} xl={3}>
-							<LmsGridCard item={m} onNavigate={onOpen} />
+							<LmsCard item={m} onNavigate={onOpen} />
 						</Col>
 					))}
 				</Row>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Card, Button, ProgressBar } from 'react-bootstrap';
 import { Compass, Layers, Zap, Bookmark, Clock, ArrowRight, BookOpen, Layers3 } from 'lucide-react';
 
-const LmsGridCard = ({ item, isBookmarked, onToggleBookmark, onNavigate }) => {
+const LmsCard = ({ item, isBookmarked, onToggleBookmark, onNavigate }) => {
     const [imgError, setImgError] = useState(false);
 
     const isLearningPath = item?.type === 'learning_path';
@@ -248,4 +248,4 @@ const LmsGridCard = ({ item, isBookmarked, onToggleBookmark, onNavigate }) => {
     );
 };
 
-export default LmsGridCard;
+export default LmsCard;

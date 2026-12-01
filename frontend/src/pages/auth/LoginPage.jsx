@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Form, Button, Alert } from 'react-bootstrap';
+import { Container, Row, Col, Card, Form, Button, Alert, Spinner } from 'react-bootstrap';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Facebook, Twitter, Github } from 'lucide-react';
-// import axios from 'axios';
+import { LockKeyhole, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
+
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
+import LogoKampusX from '@/assets/images/logo/Logo_KampusX.svg';
 
 const SignIn = () => {
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
+	const [showPassword, setShowPassword] = useState(false);
 	const [errorMsg, setErrorMsg] = useState('');
 	const [loading, setLoading] = useState(false);
 
@@ -24,201 +26,318 @@ const SignIn = () => {
 		e.preventDefault();
 		setErrorMsg('');
 		setLoading(true);
+
 		try {
 			const response = await api.post(
 				'/login',
-				{
-					email: email,
-					password: password,
-				},
+				{ email, password },
 				{
 					headers: { Accept: 'application/json' },
 				},
 			);
 
 			login(response.data.access_token, response.data.data);
-
-			// alert('Login Berhasil!');
-			// console.log('User Info:', response.data.data);
 			navigate(from, { replace: true });
 		} catch (error) {
-			if (error.response && error.response.status === 422) {
-				// Laravel validation errors are under error.response.data.errors
+			if (error.response?.status === 422) {
 				const errors = error.response.data.errors;
-				// Get the first error message from any field
-				const firstError = Object.values(errors).flat()[0] || 'Invalid credentials.';
-				setErrorMsg(firstError);
-			} else if (error.response && error.response.data.message) {
+				const firstError = Object.values(errors || {}).flat()[0];
+
+				setErrorMsg(firstError || 'Invalid credentials.');
+			} else if (error.response?.data?.message) {
 				setErrorMsg(error.response.data.message);
 			} else {
-				setErrorMsg('Terjadi kesalahan pada server.');
+				setErrorMsg('Unable to connect to the server. Please try again.');
 			}
 		} finally {
 			setLoading(false);
 		}
 	};
 
+	const inputStyle = {
+		border: '1px solid var(--color-border)',
+		borderRadius: '10px',
+		padding: '12px 14px 12px 42px',
+		fontSize: '14px',
+		backgroundColor: '#fff',
+		color: 'var(--color-text)',
+	};
+
+	const iconStyle = {
+		position: 'absolute',
+		top: '50%',
+		left: '14px',
+		transform: 'translateY(-50%)',
+		color: 'var(--color-secondary)',
+		pointerEvents: 'none',
+	};
+
 	return (
-		<div className="w-100 mt-5 pt-5" style={{ maxWidth: '400px' }}>
-			<div className="text-center mb-4">
-				<h3 className="fw-bold" style={{ color: 'var(--color-text)' }}>
-					Enter your info to sign in
-				</h3>
-				<p className="text-muted" style={{ fontSize: 'var(--font-sm)' }}>
-					or{' '}
-					<Link
-						to="/register"
-						className="text-decoration-none fw-semibold"
-						style={{ color: 'var(--color-primary)' }}>
-						get started with a new account
-					</Link>
-				</p>
-			</div>
+		<Container
+			fluid
+			className="min-vh-100 d-flex align-items-center justify-content-center py-5"
+			style={{
+				backgroundColor: 'var(--color-bg)',
+				fontFamily: 'var(--font)',
+			}}
+		>
+			<Row className="w-100 justify-content-center">
+				<Col xs={12} sm={10} md={7} lg={5} xl={4}>
+					{/* Logo */}
+					<div className="text-center mb-4">
+						<Link to="/" className="d-inline-block mb-4">
+							<img
+								src={LogoKampusX}
+								alt="KampusX"
+								style={{
+									height: '30px',
+									width: 'auto',
+									objectFit: 'contain',
+								}}
+							/>
+						</Link>
 
-			{/* Tampilkan pesan error jika ada */}
-			{errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
+						<h3
+							className="fw-bold mb-2"
+							style={{
+								color: 'var(--color-text)',
+								fontSize: '24px',
+								letterSpacing: '-0.5px',
+							}}
+						>
+							Welcome Back
+						</h3>
 
-			<Form onSubmit={handleLogin}>
-				<Form.Group className="mb-3" controlId="formEmail">
-					<Form.Label
-						className="fw-semibold"
+						<p
+							className="mb-0"
+							style={{
+								fontSize: '14px',
+								color: 'var(--color-secondary)',
+							}}
+						>
+							Sign in to continue to Student Hub Space.
+						</p>
+					</div>
+
+					{/* Login Card */}
+					<Card
+						className="border-0"
 						style={{
-							fontSize: 'var(--font-sm)',
-							color: 'var(--color-text)',
-						}}>
-						Email / Phone Number
-					</Form.Label>
-					<Form.Control
-						type="email"
-						placeholder="johndoe@gmail.com"
-						className="py-2 shadow-none"
-						style={{ borderColor: 'var(--color-border)' }}
-						value={email} // Hubungkan dengan state
-						onChange={(e) => setEmail(e.target.value)} // Update state saat diketik
-						required
-					/>
-				</Form.Group>
+							borderRadius: '18px',
+							backgroundColor: '#fff',
+							boxShadow: '0 8px 35px rgba(15, 23, 42, 0.06)',
+						}}
+					>
+						<Card.Body className="p-4 p-md-5">
+							<div className="mb-4">
+								<h5 className="fw-bold mb-1" style={{ color: 'var(--color-text)' }}>
+									Sign in to your account
+								</h5>
 
-				<Form.Group className="mb-2" controlId="formPassword">
-					<Form.Label
-						className="fw-semibold"
-						style={{
-							fontSize: 'var(--font-sm)',
-							color: 'var(--color-text)',
-						}}>
-						Password
-					</Form.Label>
-					<Form.Control
-						type="password"
-						placeholder="******"
-						className="py-2 shadow-none"
-						style={{ borderColor: 'var(--color-border)' }}
-						value={password} // Hubungkan dengan state
-						onChange={(e) => setPassword(e.target.value)} // Update state saat diketik
-						required
-					/>
-				</Form.Group>
+								<p
+									className="mb-0"
+									style={{
+										fontSize: '13px',
+										color: 'var(--color-secondary)',
+									}}
+								>
+									Enter your credentials to access your account.
+								</p>
+							</div>
 
-				{/* <Form>
-                <Form.Group className="mb-3" controlId="formEmail">
-                    <Form.Label className="fw-semibold" style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text)' }}>Email / Phone Number</Form.Label>
-                    <Form.Control
-                        type="email"
-                        placeholder="johndoe@gmail.com"
-                        className="py-2 shadow-none"
-                        style={{ borderColor: 'var(--color-border)' }}
-                    />
-                </Form.Group>
+							{/* Error Message */}
+							{errorMsg && (
+								<Alert
+									variant="danger"
+									dismissible
+									onClose={() => setErrorMsg('')}
+									className="mb-4"
+									style={{
+										fontSize: '13px',
+										borderRadius: '10px',
+									}}
+								>
+									{errorMsg}
+								</Alert>
+							)}
 
-                <Form.Group className="mb-2" controlId="formPassword">
-                    <Form.Label className="fw-semibold" style={{ fontSize: 'var(--font-sm)', color: 'var(--color-text)' }}>Password</Form.Label>
-                    <Form.Control
-                        type="password"
-                        placeholder="******"
-                        className="py-2 shadow-none"
-                        style={{ borderColor: 'var(--color-border)' }}
-                    />
-                </Form.Group> */}
+							<Form onSubmit={handleLogin}>
+								{/* Email */}
+								<Form.Group className="mb-3" controlId="formEmail">
+									<Form.Label
+										className="fw-semibold mb-2"
+										style={{
+											fontSize: '13px',
+											color: 'var(--color-text)',
+										}}
+									>
+										Email Address
+									</Form.Label>
 
-				<div className="text-end mb-4">
-					<Link
-						to="/forgot-password"
-						className="text-decoration-none"
-						style={{
-							fontSize: 'var(--font-xs)',
-							color: 'var(--color-secondary)',
-						}}>
-						Lupa Password?
-					</Link>
-				</div>
+									<div className="position-relative">
+										<Mail size={17} style={iconStyle} />
 
-				<button
-					disabled={loading}
-					type="submit"
-					className="btn-primary w-100 py-2 fw-semibold border-0 text-center"
-					style={{ backgroundColor: 'var(--color-primary)' }}>
-					Login
-				</button>
-			</Form>
+										<Form.Control
+											type="email"
+											placeholder="name@example.com"
+											value={email}
+											onChange={(e) => setEmail(e.target.value)}
+											autoComplete="email"
+											required
+											className="shadow-none"
+											style={inputStyle}
+										/>
+									</div>
+								</Form.Group>
 
-			<div className="d-flex align-items-center my-4">
-				<hr className="flex-grow-1" style={{ borderColor: 'var(--color-border)' }} />
-				<span
-					className="mx-3"
-					style={{
-						fontSize: 'var(--font-xs)',
-						color: 'var(--color-secondary)',
-					}}>
-					metode lain
-				</span>
-				<hr className="flex-grow-1" style={{ borderColor: 'var(--color-border)' }} />
-			</div>
+								{/* Password */}
+								<Form.Group className="mb-2" controlId="formPassword">
+									<Form.Label
+										className="fw-semibold mb-2"
+										style={{
+											fontSize: '13px',
+											color: 'var(--color-text)',
+										}}
+									>
+										Password
+									</Form.Label>
 
-			<div className="d-flex justify-content-center gap-3 mb-4">
-				<Button
-					variant="light"
-					className="rounded-circle d-flex align-items-center justify-content-center p-2 border"
-					style={{
-						width: '45px',
-						height: '45px',
-						borderColor: 'var(--color-border)',
-					}}>
-					<Facebook size={20} style={{ color: 'var(--color-secondary)' }} />
-				</Button>
-				<Button
-					variant="light"
-					className="rounded-circle d-flex align-items-center justify-content-center p-2 border"
-					style={{
-						width: '45px',
-						height: '45px',
-						borderColor: 'var(--color-border)',
-					}}>
-					<Twitter size={20} style={{ color: 'var(--color-secondary)' }} />
-				</Button>
-				<Button
-					variant="light"
-					className="rounded-circle d-flex align-items-center justify-content-center p-2 border"
-					style={{
-						width: '45px',
-						height: '45px',
-						borderColor: 'var(--color-border)',
-					}}>
-					<Github size={20} style={{ color: 'var(--color-secondary)' }} />
-				</Button>
-			</div>
+									<div className="position-relative">
+										<LockKeyhole size={17} style={iconStyle} />
 
-			<div className="text-center">
-				<Link
-					to="/register"
-					className="text-decoration-none"
-					style={{
-						fontSize: 'var(--font-sm)',
-						color: 'var(--color-secondary)',
-					}}>
-					belum punya akun?
-				</Link>
-			</div>
-		</div>
+										<Form.Control
+											type={showPassword ? 'text' : 'password'}
+											placeholder="Enter your password"
+											value={password}
+											onChange={(e) => setPassword(e.target.value)}
+											autoComplete="current-password"
+											required
+											className="shadow-none"
+											style={{
+												...inputStyle,
+												paddingRight: '44px',
+											}}
+										/>
+
+										<button
+											type="button"
+											onClick={() => setShowPassword(!showPassword)}
+											aria-label={
+												showPassword ? 'Hide password' : 'Show password'
+											}
+											className="position-absolute top-50 end-0 translate-middle-y border-0 bg-transparent d-flex align-items-center justify-content-center"
+											style={{
+												width: '42px',
+												height: '100%',
+												color: 'var(--color-secondary)',
+											}}
+										>
+											{showPassword ? (
+												<EyeOff size={17} />
+											) : (
+												<Eye size={17} />
+											)}
+										</button>
+									</div>
+								</Form.Group>
+
+								{/* Forgot Password */}
+								<div className="d-flex justify-content-end mb-4">
+									<Link
+										to="/forgot-password"
+										className="text-decoration-none fw-semibold"
+										style={{
+											fontSize: '12px',
+											color: 'var(--color-primary)',
+										}}
+									>
+										Forgot password?
+									</Link>
+								</div>
+
+								{/* Submit */}
+								<Button
+									type="submit"
+									disabled={loading}
+									className="w-100 d-flex align-items-center justify-content-center gap-2 border-0 fw-semibold"
+									style={{
+										backgroundColor: 'var(--color-primary)',
+										borderRadius: '10px',
+										padding: '12px',
+										fontSize: '14px',
+										minHeight: '46px',
+									}}
+								>
+									{loading ? (
+										<>
+											<Spinner size="sm" animation="border" />
+											Signing in...
+										</>
+									) : (
+										<>
+											Sign In
+											<ArrowRight size={17} />
+										</>
+									)}
+								</Button>
+							</Form>
+
+							{/* Register Link */}
+							<div
+								className="text-center mt-4 pt-3"
+								style={{
+									borderTop: '1px solid var(--color-border)',
+								}}
+							>
+								<span
+									style={{
+										fontSize: '13px',
+										color: 'var(--color-secondary)',
+									}}
+								>
+									Don't have an account?{' '}
+								</span>
+
+								<Link
+									to="/register"
+									className="text-decoration-none fw-bold"
+									style={{
+										fontSize: '13px',
+										color: 'var(--color-primary)',
+									}}
+								>
+									Create account
+								</Link>
+							</div>
+						</Card.Body>
+					</Card>
+
+					{/* Footer */}
+					<div className="text-center mt-4">
+						<p
+							className="mb-1"
+							style={{
+								fontSize: '11px',
+								color: 'var(--color-secondary)',
+							}}
+						>
+							Student Hub Space
+						</p>
+
+						<p
+							className="mb-0"
+							style={{
+								fontSize: '11px',
+								color: 'var(--color-secondary)',
+								opacity: 0.7,
+							}}
+						>
+							© {new Date().getFullYear()} KampusX. All rights reserved.
+						</p>
+					</div>
+				</Col>
+			</Row>
+		</Container>
 	);
 };
 

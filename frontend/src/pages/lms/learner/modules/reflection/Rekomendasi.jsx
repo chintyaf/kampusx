@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Container, Row, Col } from 'react-bootstrap';
-import ExploreGridCard from '@/pages/lms/learner/explore-lms/ExploreGridCard';
+import LmsCard from '@/components/lms/LmsCard';
 
 const Rekomendasi = ({ recommendations = [] }) => {
 	const { slug, moduleId } = useParams();
@@ -72,7 +72,7 @@ const Rekomendasi = ({ recommendations = [] }) => {
 			<Row className="g-4">
 				{recommendations.map((item) => (
 					<Col key={item.id} xs={12} md={6} lg={4}>
-						<ExploreGridCard
+						<LmsCard
 							item={item}
 							isBookmarked={bookmarkedIds.includes(item.id)}
 							onToggleBookmark={handleToggleBookmark}
