@@ -267,6 +267,18 @@ const LessonViewerPage = () => {
 		[currentLesson, isCompleting, moduleId, goToLesson, navigate, quizUrl],
 	);
 
+	const handleNextClick = useCallback(async () => {
+		// Sudah pernah complete → cukup navigasi (hindari toast & request ganda)
+		if (isAlreadyCompleted) {
+			return isLastLesson ? handleGoToQuiz() : handleNext();
+		}
+
+		const durationSeconds = Math.round((Date.now() - readingStartRef.current) / 1000);
+
+		// handleLessonComplete sudah mengurus navigasi ke next lesson / kuis
+		await handleLessonComplete({ durationSeconds });
+	}, [isAlreadyCompleted, isLastLesson, handleGoToQuiz, handleNext, handleLessonComplete]);
+
 	// ------------------------------------------------
 	// Render
 	// ------------------------------------------------
@@ -292,14 +304,10 @@ const LessonViewerPage = () => {
 	}
 
 	// Tentukan label & aksi tombol kanan berdasarkan status baca & posisi lesson
-	const isNextDisabled = !canProceed;
+	const isNextDisabled = !canProceed || isCompleting;
 	const nextButtonLabel = isLastLesson ? 'Mulai Kuis' : 'Selanjutnya';
-	const nextButtonIcon = isLastLesson ? (
-		<Trophy size={18} />
-	) : (
-		<ChevronRight size={18} />
-	);
-	const nextButtonAction = isLastLesson ? handleGoToQuiz : handleNext;
+	const nextButtonIcon = isLastLesson ? <Trophy size={18} /> : <ChevronRight size={18} />;
+	const nextButtonAction = handleNextClick;
 	const nextButtonBg = !canProceed
 		? 'var(--neutral-border)'
 		: isLastLesson

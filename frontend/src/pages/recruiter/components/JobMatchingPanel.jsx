@@ -1,312 +1,523 @@
 import React, { useState, useMemo } from 'react';
-import { Form, Badge, Spinner, Alert, InputGroup } from 'react-bootstrap';
-import { Sparkles, Search, X, Check } from 'lucide-react';
+import PropTypes from 'prop-types';
+import { Stack, Form, Button, Alert, Spinner } from 'react-bootstrap';
+import { Search, X, Check } from 'lucide-react';
 
-const SelectedSkillBadges = ({ skills, onRemove }) => {
-  if (skills.length === 0) {
-    return (
-      <span className="text-muted fst-italic" style={{ fontSize: '11.5px' }}>
-        Pilih skill di bawah untuk auto-matching.
-      </span>
-    );
-  }
-
-  return skills.map((skill) => (
-    <Badge
-      key={skill.id}
-      bg="primary"
-      className="px-2 py-1 rounded-pill d-inline-flex align-items-center gap-1 fw-semibold"
-      style={{ fontSize: '11px' }}
-    >
-      <span>{skill.name}</span>
-      <span
-        role="button"
-        tabIndex={0}
-        className="cursor-pointer fw-bold ms-0.5"
-        onClick={() => onRemove(skill.id)}
-        onKeyDown={(e) => e.key === 'Enter' && onRemove(skill.id)}
-      >
-        ×
-      </span>
-    </Badge>
-  ));
+/* =========================================
+   DESIGN TOKENS (CSS variable global + fallback)
+   ========================================= */
+const C = {
+	primary: 'var(--color-primary, #00699e)',
+	primaryDeep: 'var(--bahama-blue-700, #0369a1)',
+	primarySoft: 'var(--bahama-blue-50, #f0f9ff)',
+	primarySoft2: 'var(--bahama-blue-100, #e0f2fe)',
+	primaryBorder: 'var(--bahama-blue-200, #bae6fd)',
+	text: 'var(--text, #0f172a)',
+	muted: 'var(--text-muted, #64748b)',
+	border: 'var(--color-border, #6680ac56)',
+	neutralBg: 'var(--neutral-bg, #f1f5f9)',
+	neutralBorder: 'var(--neutral-border, #dae0eb)',
+	danger: 'var(--error-text, #dc2626)',
+	white: '#ffffff',
 };
 
-const SkillSelectorList = ({ skills, selectedIds, loading, onToggle }) => {
-  if (loading) {
-    return (
-      <div className="text-muted small py-3 text-center border rounded-3">
-        <Spinner animation="border" size="sm" className="me-2" />
-        Memuat skill...
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="border rounded-3 p-1.5 d-flex flex-column gap-1"
-      style={{ maxHeight: '220px', overflowY: 'auto', backgroundColor: '#f8fafc' }}
-    >
-      {skills.map((skill) => {
-        const isSelected = selectedIds.has(Number(skill.id));
-        const matchCount = skill.matched_candidates_count ?? 0;
-
-        return (
-          <button
-            key={skill.id}
-            type="button"
-            onClick={() => onToggle && onToggle(skill)}
-            title={skill.category ? `Kategori: ${skill.category}` : skill.name}
-            className="w-100 border-0 rounded-2 px-2 py-1.5 d-flex align-items-center justify-content-between gap-2 text-start"
-            style={{
-              backgroundColor: isSelected ? '#e0f2fe' : '#ffffff',
-              color: isSelected ? '#0369a1' : '#334155',
-              fontSize: '12px',
-              fontWeight: isSelected ? 600 : 500,
-              cursor: 'pointer',
-              transition: 'background-color 0.15s ease',
-            }}
-          >
-            <span className="d-flex align-items-center gap-2 text-truncate">
-              <span
-                className="d-inline-flex align-items-center justify-content-center rounded-1 flex-shrink-0"
-                style={{
-                  width: '15px',
-                  height: '15px',
-                  backgroundColor: isSelected ? '#00699e' : '#ffffff',
-                  border: isSelected ? '1px solid #00699e' : '1px solid #cbd5e1',
-                  color: '#ffffff',
-                }}
-              >
-                {isSelected && <Check size={11} strokeWidth={3} />}
-              </span>
-              <span className="text-truncate">{skill.name}</span>
-            </span>
-
-            <span
-              className="flex-shrink-0 rounded-pill px-1.5 py-0.5"
-              style={{
-                fontSize: '10.5px',
-                fontWeight: 600,
-                backgroundColor: isSelected ? '#bae6fd' : '#f1f5f9',
-                color: isSelected ? '#0369a1' : '#64748b',
-              }}
-            >
-              {matchCount} cocok
-            </span>
-          </button>
-        );
-      })}
-
-      {skills.length === 0 && (
-        <span className="text-muted small p-2 w-100 text-center" style={{ fontSize: '11.5px' }}>
-          Skill tidak ditemukan.
-        </span>
-      )}
-    </div>
-  );
+const RADIUS = {
+	sm: 'var(--radius-sm, 6px)',
+	md: 'var(--radius-md, 8px)',
+	lg: 'var(--radius-lg, 16px)',
+	full: 'var(--radius-full, 9999px)',
 };
 
+const caption = { fontSize: 12, fontWeight: 500, color: C.muted, lineHeight: 1.4 };
+
+/* =========================================
+   SEARCH BOX (satu kotak utuh)
+   ========================================= */
+const SearchBox = ({ value, onChange }) => {
+	const [focus, setFocus] = useState(false);
+
+	return (
+		<div
+			style={{
+				display: 'flex',
+				alignItems: 'center',
+				gap: 8,
+				height: 38,
+				padding: '0 10px',
+				backgroundColor: C.white,
+				borderRadius: RADIUS.md,
+				border: `1px solid ${focus ? C.primary : C.neutralBorder}`,
+				boxShadow: focus ? `0 0 0 3px ${C.primarySoft2}` : 'none',
+				transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+			}}
+		>
+			<Search size={15} color="#64748b" aria-hidden="true" style={{ flexShrink: 0 }} />
+
+			<Form.Control
+				type="text"
+				aria-label="Cari nama skill"
+				placeholder="Cari skill..."
+				value={value}
+				onChange={(e) => onChange(e.target.value)}
+				onFocus={() => setFocus(true)}
+				onBlur={() => setFocus(false)}
+				style={{
+					flex: 1,
+					minWidth: 0,
+					height: '100%',
+					padding: 0,
+					border: 'none',
+					borderRadius: 0,
+					boxShadow: 'none',
+					background: 'transparent',
+					fontSize: 13,
+					color: C.text,
+				}}
+			/>
+
+			{value && (
+				<button
+					type="button"
+					aria-label="Hapus pencarian"
+					onClick={() => onChange('')}
+					style={{
+						display: 'inline-flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						flexShrink: 0,
+						width: 20,
+						height: 20,
+						padding: 0,
+						border: 'none',
+						borderRadius: '50%',
+						backgroundColor: C.neutralBg,
+						color: C.muted,
+						cursor: 'pointer',
+					}}
+				>
+					<X size={12} strokeWidth={2.5} />
+				</button>
+			)}
+		</div>
+	);
+};
+
+/* =========================================
+   SELECTED CHIP
+   ========================================= */
+const SelectedChip = ({ skill, onRemove }) => (
+	<span
+		style={{
+			display: 'inline-flex',
+			alignItems: 'center',
+			gap: 6,
+			padding: '3px 5px 3px 10px',
+			fontSize: 12,
+			fontWeight: 600,
+			lineHeight: 1.4,
+			borderRadius: RADIUS.full,
+			backgroundColor: C.primarySoft2,
+			color: C.primaryDeep,
+			border: `1px solid ${C.primaryBorder}`,
+		}}
+	>
+		{skill.name}
+		<button
+			type="button"
+			aria-label={`Hapus skill ${skill.name}`}
+			onClick={() => onRemove?.(skill.id)}
+			style={{
+				display: 'inline-flex',
+				alignItems: 'center',
+				justifyContent: 'center',
+				width: 16,
+				height: 16,
+				padding: 0,
+				border: 'none',
+				borderRadius: '50%',
+				backgroundColor: C.primaryBorder,
+				color: C.primaryDeep,
+				cursor: 'pointer',
+			}}
+		>
+			<X size={10} strokeWidth={3} />
+		</button>
+	</span>
+);
+
+/* =========================================
+   SKILL LIST
+   ========================================= */
+const SkillRow = ({ skill, isSelected, onToggle }) => {
+	const [hover, setHover] = useState(false);
+	const [focus, setFocus] = useState(false);
+	const matchCount = skill.matched_candidates_count ?? 0;
+
+	let bg = 'transparent';
+	if (isSelected) bg = C.primarySoft;
+	if (hover) bg = isSelected ? C.primarySoft2 : C.neutralBg;
+
+	return (
+		<button
+			type="button"
+			aria-pressed={isSelected}
+			onClick={() => onToggle?.(skill)}
+			onMouseEnter={() => setHover(true)}
+			onMouseLeave={() => setHover(false)}
+			onFocus={() => setFocus(true)}
+			onBlur={() => setFocus(false)}
+			title={skill.category ? `${skill.name} · ${skill.category}` : skill.name}
+			style={{
+				width: '100%',
+				display: 'flex',
+				alignItems: 'center',
+				justifyContent: 'space-between',
+				gap: 10,
+				padding: '7px 10px',
+				border: 'none',
+				borderRadius: RADIUS.sm,
+				outline: focus ? `2px solid ${C.primaryBorder}` : 'none',
+				outlineOffset: -2,
+				textAlign: 'left',
+				cursor: 'pointer',
+				fontSize: 13,
+				lineHeight: 1.4,
+				fontWeight: isSelected ? 600 : 500,
+				color: isSelected ? C.primaryDeep : C.text,
+				backgroundColor: bg,
+				transition: 'background-color 0.12s ease',
+			}}
+		>
+			<span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+				<span
+					aria-hidden="true"
+					style={{
+						display: 'inline-flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						flexShrink: 0,
+						width: 16,
+						height: 16,
+						borderRadius: 4,
+						backgroundColor: isSelected ? C.primary : C.white,
+						border: `1.5px solid ${isSelected ? C.primary : '#cbd5e1'}`,
+						color: C.white,
+						transition: 'all 0.12s ease',
+					}}
+				>
+					{isSelected && <Check size={11} strokeWidth={3.5} />}
+				</span>
+				<span
+					style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+				>
+					{skill.name}
+				</span>
+			</span>
+
+			<span
+				title={`${matchCount} kandidat memiliki skill ini`}
+				style={{
+					flexShrink: 0,
+					fontSize: 12,
+					fontWeight: 600,
+					fontVariantNumeric: 'tabular-nums',
+					color: isSelected ? C.primaryDeep : C.muted,
+				}}
+			>
+				{matchCount}
+			</span>
+		</button>
+	);
+};
+
+const SkillList = ({ skills, selectedIds, loading, onToggle }) => {
+	const box = {
+		border: `1px solid ${C.neutralBorder}`,
+		borderRadius: RADIUS.md,
+		backgroundColor: C.white,
+	};
+
+	if (loading) {
+		return (
+			<Stack
+				direction="horizontal"
+				gap={2}
+				className="justify-content-center align-items-center"
+				style={{ ...box, height: 140, fontSize: 13, color: C.muted }}
+			>
+				<Spinner animation="border" size="sm" />
+				Memuat skill...
+			</Stack>
+		);
+	}
+
+	if (skills.length === 0) {
+		return (
+			<Stack
+				gap={1}
+				className="justify-content-center align-items-center text-center"
+				style={{ ...box, height: 140, padding: 16, fontSize: 13, color: C.muted }}
+			>
+				<Search size={18} aria-hidden="true" style={{ opacity: 0.5 }} />
+				<span>Skill tidak ditemukan.</span>
+				<span style={{ fontSize: 12, opacity: 0.8 }}>
+					Coba kata kunci atau kategori lain.
+				</span>
+			</Stack>
+		);
+	}
+
+	return (
+		<div
+			role="group"
+			aria-label="Daftar skill"
+			style={{
+				...box,
+				padding: 4,
+				maxHeight: 264,
+				overflowY: 'auto',
+				scrollbarWidth: 'thin',
+				display: 'flex',
+				flexDirection: 'column',
+				gap: 2,
+			}}
+		>
+			{skills.map((skill) => (
+				<SkillRow
+					key={skill.id}
+					skill={skill}
+					isSelected={selectedIds.has(Number(skill.id))}
+					onToggle={onToggle}
+				/>
+			))}
+		</div>
+	);
+};
+
+/* =========================================
+   MAIN PANEL
+   ========================================= */
 /**
- * Komponen JobMatchingPanel
- * Sidebar input kriteria lowongan kerja yang auto-update saat skill berubah (/public/skills)
+ * JobMatchingPanel
+ * Sidebar kriteria lowongan: pilih skill, kandidat cocok auto-update.
  */
 const JobMatchingPanel = ({
-  jobTitle = '',
-  onJobTitleChange,
-  availableSkills = [],
-  loadingSkills = false,
-  skillsError = null,
-  requiredSkills = [],
-  onToggleSkill,
-  onRemoveSkill,
-  onResetSkills,
-  matching = false,
-  matchError = null,
-  isMatchingActive = false,
-  matchCount = 0,
+	// jobTitle = '',
+	// onJobTitleChange,
+	availableSkills = [],
+	loadingSkills = false,
+	skillsError = null,
+	requiredSkills = [],
+	onToggleSkill,
+	onRemoveSkill,
+	onResetSkills,
+	matching = false,
+	matchError = null,
+	isMatchingActive = false,
+	matchCount = 0,
 }) => {
-  const [searchSkill, setSearchSkill] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
+	const [searchSkill, setSearchSkill] = useState('');
+	const [selectedCategory, setSelectedCategory] = useState('ALL');
 
-  const categories = useMemo(() => {
-    const set = new Set();
-    availableSkills.forEach((skill) => {
-      if (skill.category && skill.category.trim()) {
-        set.add(skill.category.trim());
-      }
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [availableSkills]);
+	// Kategori + jumlah skill per kategori
+	const categories = useMemo(() => {
+		const map = new Map();
+		availableSkills.forEach((skill) => {
+			const cat = skill.category?.trim();
+			if (cat) map.set(cat, (map.get(cat) ?? 0) + 1);
+		});
+		return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+	}, [availableSkills]);
 
-  const filteredSkills = useMemo(() => {
-    const query = searchSkill.trim().toLowerCase();
-    return availableSkills
-      .filter((skill) => {
-        const matchesQuery = !query || skill.name?.toLowerCase().includes(query);
-        const matchesCategory =
-          selectedCategory === 'ALL' ||
-          (skill.category && skill.category.trim() === selectedCategory);
-        return matchesQuery && matchesCategory;
-      })
-      .sort((a, b) => {
-        const diff = (b.matched_candidates_count ?? 0) - (a.matched_candidates_count ?? 0);
-        if (diff !== 0) return diff;
-        return (a.name || '').localeCompare(b.name || '');
-      });
-  }, [availableSkills, searchSkill, selectedCategory]);
+	const filteredSkills = useMemo(() => {
+		const query = searchSkill.trim().toLowerCase();
 
-  const selectedIds = useMemo(
-    () => new Set(requiredSkills.map((s) => Number(s.id))),
-    [requiredSkills]
-  );
+		return availableSkills
+			.filter((skill) => {
+				const matchesQuery = !query || skill.name?.toLowerCase().includes(query);
+				const matchesCategory =
+					selectedCategory === 'ALL' || skill.category?.trim() === selectedCategory;
+				return matchesQuery && matchesCategory;
+			})
+			.sort((a, b) => {
+				const diff = (b.matched_candidates_count ?? 0) - (a.matched_candidates_count ?? 0);
+				return diff !== 0 ? diff : (a.name || '').localeCompare(b.name || '');
+			});
+	}, [availableSkills, searchSkill, selectedCategory]);
 
-  return (
-    <div className="clean-card p-3 mb-3">
-      {/* Header Sidebar */}
-      <div className="d-flex align-items-center justify-content-between mb-2">
-        <span
-          className="fw-bold text-dark small text-uppercase d-inline-flex align-items-center gap-1"
-          style={{ fontSize: '11px', letterSpacing: '0.04em' }}
-        >
-          <Sparkles size={13} className="text-primary" />
-          Job Matching
-        </span>
-        {requiredSkills.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-link btn-sm text-decoration-none text-danger p-0"
-            style={{ fontSize: '11.5px' }}
-            onClick={onResetSkills}
-          >
-            Reset Skill
-          </button>
-        )}
-      </div>
+	const selectedIds = useMemo(
+		() => new Set(requiredSkills.map((s) => Number(s.id))),
+		[requiredSkills],
+	);
 
-      {/* Error Message */}
-      {(matchError || skillsError) && (
-        <Alert variant="danger" className="py-2 px-2.5 small mb-2.5" style={{ fontSize: '11.5px' }}>
-          {matchError || skillsError}
-        </Alert>
-      )}
+	const errorMessage = matchError || skillsError;
+	const hasSelection = requiredSkills.length > 0;
 
-      {/* Position / Job Title Input */}
-      <div className="mb-2.5">
-        <Form.Label className="text-muted small mb-1" style={{ fontSize: '11.5px' }}>
-          Posisi Pekerjaan (Opsional):
-        </Form.Label>
-        <Form.Control
-          size="sm"
-          type="text"
-          placeholder="Misal: Software Engineer..."
-          value={jobTitle}
-          onChange={(e) => onJobTitleChange(e.target.value)}
-          className="rounded-3"
-          style={{ fontSize: '12px' }}
-        />
-      </div>
+	return (
+		// div biasa (bukan Card) supaya tidak kena padding/style global .card
+		<div
+			className="mb-3"
+			style={{
+				backgroundColor: C.white,
+				border: `1px solid ${C.border}`,
+				borderRadius: RADIUS.lg,
+				boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
+				overflow: 'hidden',
+				lineHeight: 1.4,
+			}}
+		>
+			{/* BODY */}
+			<Stack gap={3} style={{ padding: 16 }}>
+				{/* Header */}
+				<Stack direction="horizontal" gap={2} className="align-items-start">
+					<div className="me-auto">
+						<div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>
+							Job Matching
+						</div>
+						<div style={{ ...caption, marginTop: 2 }}>
+							Pilih skill untuk mencari kandidat.
+						</div>
+					</div>
 
-      {/* Selected Skills Badges */}
-      <div className="mb-2.5">
-        <div className="text-muted small mb-1" style={{ fontSize: '11.5px' }}>
-          Skill Dipilih ({requiredSkills.length}):
-        </div>
+					{hasSelection && (
+						<Button
+							variant="link"
+							size="sm"
+							onClick={onResetSkills}
+							style={{
+								padding: 0,
+								fontSize: 12,
+								fontWeight: 600,
+								color: C.danger,
+								textDecoration: 'none',
+								whiteSpace: 'nowrap',
+							}}
+						>
+							Reset
+						</Button>
+					)}
+				</Stack>
 
-        <div className="d-flex flex-wrap gap-1" style={{ minHeight: '24px' }}>
-          <SelectedSkillBadges skills={requiredSkills} onRemove={onRemoveSkill} />
-        </div>
-      </div>
+				{/* Error */}
+				{errorMessage && (
+					<Alert
+						variant="danger"
+						role="alert"
+						style={{
+							margin: 0,
+							padding: '8px 12px',
+							fontSize: 12,
+							borderRadius: RADIUS.md,
+						}}
+					>
+						{errorMessage}
+					</Alert>
+				)}
 
-      {/* Category Filter */}
-      {categories.length > 0 && (
-        <div className="mb-2">
-          <Form.Label className="text-muted small mb-1" style={{ fontSize: '11.5px' }}>
-            Kategori Skill:
-          </Form.Label>
-          <Form.Select
-            size="sm"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="rounded-3"
-            style={{ fontSize: '12px' }}
-          >
-            <option value="ALL">Semua Kategori ({availableSkills.length})</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </Form.Select>
-        </div>
-      )}
-
-      {/* Search Skill Input */}
-      <div className="mb-2">
-        <InputGroup size="sm">
-          <InputGroup.Text className="bg-white border-end-0 text-muted ps-2.5">
-            <Search size={13} />
-          </InputGroup.Text>
+				{/* Job title (di-comment; uncomment juga props di destructuring & propTypes)
+        <Form.Group controlId="jm-job-title">
+          <Form.Label style={caption}>Posisi Pekerjaan (Opsional)</Form.Label>
           <Form.Control
+            size="sm"
             type="text"
-            placeholder="Cari nama skill..."
-            value={searchSkill}
-            onChange={(e) => setSearchSkill(e.target.value)}
-            className="border-start-0 border-end-0 ps-1"
-            style={{ fontSize: '12px' }}
+            placeholder="Misal: Software Engineer..."
+            value={jobTitle}
+            onChange={(e) => onJobTitleChange?.(e.target.value)}
+            style={{ fontSize: 13, borderRadius: RADIUS.md }}
           />
-          {searchSkill ? (
-            <InputGroup.Text
-              className="bg-white border-start-0 cursor-pointer text-muted pe-2.5"
-              onClick={() => setSearchSkill('')}
-            >
-              <X size={13} />
-            </InputGroup.Text>
-          ) : (
-            <InputGroup.Text className="bg-white border-start-0 pe-2.5 text-muted" />
-          )}
-        </InputGroup>
-      </div>
+        </Form.Group>
+        */}
 
-      {/* Available Skills Row List */}
-      <div className="mb-2.5">
-        <div className="d-flex align-items-center justify-content-between mb-1">
-          <span className="text-muted" style={{ fontSize: '11px' }}>
-            Daftar Skill ({filteredSkills.length})
-          </span>
-        </div>
+				{/* Skill terpilih (hanya kalau ada) */}
+				{hasSelection && (
+					<div>
+						<div style={{ ...caption, marginBottom: 6 }}>
+							Skill dipilih ({requiredSkills.length})
+						</div>
+						<Stack direction="horizontal" gap={2} style={{ flexWrap: 'wrap' }}>
+							{requiredSkills.map((skill) => (
+								<SelectedChip
+									key={skill.id}
+									skill={skill}
+									onRemove={onRemoveSkill}
+								/>
+							))}
+						</Stack>
+					</div>
+				)}
 
-        <SkillSelectorList
-          skills={filteredSkills}
-          selectedIds={selectedIds}
-          loading={loadingSkills}
-          onToggle={onToggleSkill}
-        />
-      </div>
+				{/* Search + kategori */}
+				<Stack gap={2}>
+					<SearchBox value={searchSkill} onChange={setSearchSkill} />
 
-      {/* Live Auto-Match Status */}
-      <div
-        className="rounded-3 px-2.5 py-2 d-flex align-items-center justify-content-between"
-        style={{ backgroundColor: '#f0f9ff', border: '1px solid #bae6fd', fontSize: '11.5px' }}
-      >
-        {matching ? (
-          <span className="text-primary fw-semibold d-inline-flex align-items-center gap-1.5">
-            <Spinner animation="border" size="sm" />
-            Memperbarui kandidat cocok...
-          </span>
-        ) : isMatchingActive ? (
-          <>
-            <span className="text-dark fw-medium">Total kandidat cocok</span>
-            <Badge bg="primary" className="rounded-pill px-2 py-1">
-              {matchCount} Kandidat
-            </Badge>
-          </>
-        ) : (
-          <span className="text-muted">Auto-update aktif saat skill dipilih</span>
-        )}
-      </div>
-    </div>
-  );
+					{categories.length > 0 && (
+						<Form.Select
+							aria-label="Filter kategori skill"
+							value={selectedCategory}
+							onChange={(e) => setSelectedCategory(e.target.value)}
+							style={{
+								height: 38,
+								fontSize: 13,
+								color: C.text,
+								borderRadius: RADIUS.md,
+								borderColor: C.neutralBorder,
+								boxShadow: 'none',
+							}}
+						>
+							<option value="ALL">Semua kategori ({availableSkills.length})</option>
+							{categories.map(([cat, count]) => (
+								<option key={cat} value={cat}>
+									{cat} ({count})
+								</option>
+							))}
+						</Form.Select>
+					)}
+				</Stack>
+
+				{/* Daftar skill */}
+				<div>
+					<Stack
+						direction="horizontal"
+						className="justify-content-between"
+						style={{ ...caption, fontSize: 11.5, marginBottom: 6, padding: '0 10px' }}
+					>
+						<span>{filteredSkills.length} skill</span>
+						<span>Kandidat</span>
+					</Stack>
+
+					<SkillList
+						skills={filteredSkills}
+						selectedIds={selectedIds}
+						loading={loadingSkills}
+						onToggle={onToggleSkill}
+					/>
+				</div>
+			</Stack>
+		</div>
+	);
+};
+
+JobMatchingPanel.propTypes = {
+	// jobTitle: PropTypes.string,
+	// onJobTitleChange: PropTypes.func,
+	availableSkills: PropTypes.arrayOf(
+		PropTypes.shape({
+			id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+			name: PropTypes.string,
+			category: PropTypes.string,
+			matched_candidates_count: PropTypes.number,
+		}),
+	),
+	loadingSkills: PropTypes.bool,
+	skillsError: PropTypes.string,
+	requiredSkills: PropTypes.array,
+	onToggleSkill: PropTypes.func,
+	onRemoveSkill: PropTypes.func,
+	onResetSkills: PropTypes.func,
+	matching: PropTypes.bool,
+	matchError: PropTypes.string,
+	isMatchingActive: PropTypes.bool,
+	matchCount: PropTypes.number,
 };
 
 export default JobMatchingPanel;

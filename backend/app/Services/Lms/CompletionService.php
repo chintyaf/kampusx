@@ -164,7 +164,7 @@ class CompletionService
                 'PERFECT_QUIZ',
                 'Skor Sempurna',
                 'Mendapatkan skor 100 pada kuis',
-                '💯',
+                '100',
             );
             if ($badge) {
                 $result['badges_awarded'][] = $badge;

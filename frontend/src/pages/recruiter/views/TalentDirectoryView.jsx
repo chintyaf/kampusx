@@ -23,14 +23,7 @@ const TalentDirectoryView = ({
   return (
     <div className="talent-directory-view">
       {/* Top Action Bar */}
-      <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-        <div className="d-flex align-items-center gap-2">
-          {isMatchingActive && (
-            <Badge bg="success" className="px-2.5 py-1.5 rounded-pill d-inline-flex align-items-center gap-1">
-              <Sparkles size={12} /> Hasil Job Matching Terperingkat ({candidates.length})
-            </Badge>
-          )}
-        </div>
+      <div className="d-flex align-items-center justify-content-end mb-3 flex-wrap gap-2">
 
         <div className="d-flex align-items-center gap-2">
           <span className="text-muted small" style={{ fontSize: '12px' }}>

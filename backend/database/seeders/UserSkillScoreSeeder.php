@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\JobMatching\UserSkillScore;
+use App\Models\UserSkillScore;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
