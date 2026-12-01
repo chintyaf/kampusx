@@ -4,7 +4,6 @@ import { Row, Col } from 'react-bootstrap';
 import Icon from './Icon';
 import LmsCard from '@/components/lms/LmsCard';
 
-
 const RecommendedModules = ({ modules = [], onOpen, onExploreAll }) => {
 	const navigate = useNavigate();
 
@@ -32,13 +31,32 @@ const RecommendedModules = ({ modules = [], onOpen, onExploreAll }) => {
 			{modules.length === 0 ? (
 				<p className="ld-empty">Belum ada rekomendasi untuk saat ini.</p>
 			) : (
-				<Row className="g-3">
+				<div
+					className="no-scrollbar"
+					style={{
+						display: 'flex',
+						flexWrap: 'nowrap',
+						gap: '1rem',
+						overflowX: 'auto',
+						overflowY: 'hidden',
+						paddingTop: '12px',
+						paddingBottom: '20px',
+						width: '100%',
+					}}
+				>
 					{modules.map((m) => (
-						<Col key={m.id} xs={12} md={6} xl={3}>
+						<div
+							key={m.id}
+							style={{
+								flex: '0 0 280px',
+								minWidth: '280px',
+								maxWidth: '280px',
+							}}
+						>
 							<LmsCard item={m} onNavigate={onOpen} />
-						</Col>
+						</div>
 					))}
-				</Row>
+				</div>
 			)}
 		</section>
 	);

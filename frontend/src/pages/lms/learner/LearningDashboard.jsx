@@ -188,8 +188,21 @@ const LearningDashboard = () => {
 				/>
 
 				<Row className="g-4">
-					<Col lg={9}>
-						<div className="ld-stack">
+					<Col
+						lg={9}
+						style={{
+							minWidth: 0,
+							overflow: 'visible',
+						}}
+					>
+						<div
+							className="ld-stack"
+							style={{
+								width: '100%',
+								minWidth: 0,
+								overflow: 'visible',
+							}}
+						>
 							{activeModule && (
 								<ContinueLearningCard
 									module={activeModule}
@@ -197,16 +210,19 @@ const LearningDashboard = () => {
 									onViewAll={handleExploreAll}
 								/>
 							)}
+
 							<RecommendedModules
 								modules={recommendedModules}
 								onOpen={handleOpenModule}
 								onExploreAll={handleExploreAll}
 							/>
+
 							<EnrolledModules
 								modules={enrolledModules}
 								onContinue={handleOpenModule}
 								onViewCertificate={handleViewCertificate}
 							/>
+
 							<SRLHistory sessions={srlHistory} />
 						</div>
 					</Col>
