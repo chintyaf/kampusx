@@ -47,16 +47,15 @@ class DatabaseSeeder extends Seeder
             // UserSkillScoreSeeder::class,
 
             // ── Level 6: data user LMS (urutan = rantai dependensi) ──
-            // LMSProgressSeeder::class,        // NEW: enrollments, learning_histories, learning_activities
-            // LMSQuizAttemptSeeder::class,     // NEW: quiz_attempts, quiz_answers
-            // LMSCompletionSeeder::class,      // NEW: learning_completions
-            // LMSAchievementSeeder::class,     // NEW: lms_user_badges, lms_user_certificates
-            // LMSReadinessSeeder::class,       // NEW: readiness_predictions
-            // LMSSrlSessionSeeder::class,      // NEW: srl_learning_sessions, srl_session_materials
+            LMSProgressSeeder::class,        // NEW: enrollments, learning_histories, learning_activities
+            LMSQuizAttemptSeeder::class,     // NEW: quiz_attempts, quiz_answers
+            LMSCompletionSeeder::class,      // NEW: learning_completions
+            LMSSrlSessionSeeder::class,      // NEW: srl_learning_sessions, srl_session_materials
+            LMSReadinessSeeder::class,       // NEW: readiness_predictions
 
             // ── Level 7: turunan (dihitung dari data di atas) ──
-            // UserSkillScoreSeeder::class,     // butuh completion + quiz attempt + attendance
-            // LMSRecommendationSeeder::class,  // NEW: butuh user_skill_scores
+            UserSkillScoreSeeder::class,     // butuh completion + quiz attempt + attendance
+            LMSRecommendationSeeder::class,  // NEW: butuh user_skill_scores
         ]);
     }
 }

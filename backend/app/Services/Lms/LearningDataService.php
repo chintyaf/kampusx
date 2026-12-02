@@ -14,9 +14,11 @@ use Illuminate\Support\Facades\DB;
 
 class LearningDataService
 {
-    /**
-     * Catat aktivitas belajar ke tabel learning_activities.
-     */
+    // ------------------------------------------------------------------
+    // Low-level
+    // ------------------------------------------------------------------
+
+    /** Catat satu baris ke learning_activities. */
     public function recordActivity(
         int $userId,
         string $activityType,
@@ -30,15 +32,16 @@ class LearningDataService
             'activity_type'    => $activityType,
             'target_type'      => $target?->getMorphClass(),
             'target_id'        => $target?->getKey(),
-            'metadata'         => $metadata !== [] ? $metadata : null,
+            'metadata'         => $metadata ?: null,
             'occurred_at'      => $occurredAt ?? now(),
             'duration_seconds' => max(0, $durationSeconds),
         ]);
     }
 
     /**
-     * Buat atau perbarui progres lesson pada tabel learning_histories.
-     * Status tidak akan diturunkan dari 'completed', dan progres tidak akan mundur.
+     * Buat/perbarui learning_histories.
+     * Aturan: status tidak turun dari completed, progress tidak mundur,
+     * started_at & completed_at hanya diisi sekali, durasi diakumulasi.
      */
     public function trackLessonProgress(
         int $userId,
@@ -53,21 +56,10 @@ class LearningDataService
             $history = LearningHistory::where('user_id', $userId)
                 ->where('lesson_id', $lessonId)
                 ->lockForUpdate()
-                ->first();
+                ->first()
+                ?? new LearningHistory(['user_id' => $userId, 'lesson_id' => $lessonId]);
 
-            if (! $history) {
-                $history = new LearningHistory([
-                    'user_id'          => $userId,
-                    'lesson_id'        => $lessonId,
-                    'status'           => LearningHistory::STATUS_NOT_STARTED,
-                    'progress'         => 0,
-                    'duration_seconds' => 0,
-                ]);
-            }
-
-            if (! $history->started_at && $status !== LearningHistory::STATUS_NOT_STARTED) {
-                $history->started_at = $now;
-            }
+            $history->started_at ??= $now;
 
             if ($history->status !== LearningHistory::STATUS_COMPLETED) {
                 $history->status = $status;
@@ -75,10 +67,9 @@ class LearningDataService
 
             if ($status === LearningHistory::STATUS_COMPLETED) {
                 $history->progress     = 100;
-                $history->completed_at = $history->completed_at ?? $now;
+                $history->completed_at ??= $now;
             } elseif ($progress !== null) {
-                $clamped           = min(100, max(0, $progress));
-                $history->progress = max((float) $history->progress, $clamped);
+                $history->progress = max((float) $history->progress, min(100, max(0, $progress)));
             }
 
             $history->duration_seconds = (int) $history->duration_seconds + max(0, $additionalDurationSeconds);
@@ -89,37 +80,48 @@ class LearningDataService
         });
     }
 
-    /**
-     * Catat saat learner membuka/melihat lesson.
-     */
+    /** Catat materi ke sesi SRL yang sedang berjalan (kalau ada). */
+    public function trackActiveSrlMaterial(
+        int $userId,
+        Model $target,
+        string $activityType = 'viewed',
+        int $durationSeconds = 0,
+        bool $isCompleted = false,
+        array $metadata = []
+    ): ?SrlSessionMaterial {
+        return SrlLearningSession::where('user_id', $userId)
+            ->inProgress()
+            ->latest('id')
+            ->first()
+            ?->trackMaterial(
+                target: $target,
+                activityType: $activityType,
+                additionalSeconds: $durationSeconds,
+                isCompleted: $isCompleted,
+                metadata: $metadata
+            );
+    }
+
+    // ------------------------------------------------------------------
+    // Lesson
+    // ------------------------------------------------------------------
+
+    /** Learner membuka lesson. */
     public function recordLessonViewed(int $userId, Lesson $lesson, array $metadata = []): LearningHistory
     {
-        $history = $this->trackLessonProgress(
-            userId: $userId,
-            lessonId: $lesson->id,
-            status: LearningHistory::STATUS_IN_PROGRESS
-        );
+        $history = $this->trackLessonProgress($userId, $lesson->id);
 
-        $this->recordActivity(
-            userId: $userId,
-            activityType: 'lesson_viewed',
-            target: $lesson,
-            metadata: $metadata
-        );
+        // Log activity hanya saat pertama kali dibuka, supaya refresh tidak membanjiri tabel.
+        if ($history->wasRecentlyCreated) {
+            $this->recordActivity($userId, 'lesson_viewed', $lesson, metadata: $metadata);
+        }
 
-        $this->trackActiveSrlMaterial(
-            userId: $userId,
-            target: $lesson,
-            activityType: 'viewed',
-            metadata: $metadata
-        );
+        $this->trackActiveSrlMaterial($userId, $lesson, 'viewed', metadata: $metadata);
 
         return $history;
     }
 
-    /**
-     * Catat saat learner menyelesaikan lesson.
-     */
+    /** Learner menyelesaikan lesson. */
     public function recordLessonCompleted(
         int $userId,
         Lesson $lesson,
@@ -127,112 +129,68 @@ class LearningDataService
         array $metadata = []
     ): LearningHistory {
         $history = $this->trackLessonProgress(
-            userId: $userId,
-            lessonId: $lesson->id,
-            status: LearningHistory::STATUS_COMPLETED,
-            progress: 100,
-            additionalDurationSeconds: $durationSeconds
+            $userId,
+            $lesson->id,
+            LearningHistory::STATUS_COMPLETED,
+            100,
+            $durationSeconds
         );
 
-        $this->recordActivity(
-            userId: $userId,
-            activityType: 'lesson_completed',
-            target: $lesson,
-            durationSeconds: $durationSeconds,
-            metadata: $metadata
-        );
-
-        $this->trackActiveSrlMaterial(
-            userId: $userId,
-            target: $lesson,
-            activityType: 'completed',
-            durationSeconds: $durationSeconds,
-            isCompleted: true,
-            metadata: $metadata
-        );
+        $this->recordActivity($userId, 'lesson_completed', $lesson, $durationSeconds, $metadata);
+        $this->trackActiveSrlMaterial($userId, $lesson, 'completed', $durationSeconds, true, $metadata);
 
         return $history;
     }
 
-    /**
-     * Catat saat learner memulai attempt kuis.
-     */
+    // ------------------------------------------------------------------
+    // Quiz
+    // ------------------------------------------------------------------
+
     public function recordQuizStarted(int $userId, QuizAttempt $attempt, array $metadata = []): LearningActivity
     {
-        $target = $attempt->relationLoaded('quiz') && $attempt->quiz
-            ? $attempt->quiz
-            : $attempt;
-
-        $quizMetadata = array_merge([
-            'quiz_id'        => $attempt->quiz_id,
-            'attempt_id'     => $attempt->id,
-            'attempt_number' => $attempt->attempt_number,
-        ], $metadata);
+        $target = $this->quizTarget($attempt);
+        $meta   = $this->quizMetadata($attempt, $metadata);
 
         $activity = $this->recordActivity(
-            userId: $userId,
-            activityType: 'quiz_started',
-            target: $target,
-            metadata: $quizMetadata,
+            $userId, 'quiz_started', $target,
+            metadata: $meta,
             occurredAt: $attempt->started_at
         );
 
-        $this->trackActiveSrlMaterial(
-            userId: $userId,
-            target: $target,
-            activityType: 'quiz_started',
-            metadata: $quizMetadata
-        );
+        $this->trackActiveSrlMaterial($userId, $target, 'quiz_started', metadata: $meta);
 
         return $activity;
     }
 
-    /**
-     * Catat saat learner menyelesaikan/submit attempt kuis.
-     */
     public function recordQuizSubmitted(int $userId, QuizAttempt $attempt, array $metadata = []): LearningActivity
     {
-        $durationSeconds = ($attempt->started_at && $attempt->completed_at)
+        $target   = $this->quizTarget($attempt);
+        $duration = ($attempt->started_at && $attempt->completed_at)
             ? (int) max(0, $attempt->started_at->diffInSeconds($attempt->completed_at))
             : 0;
 
-        $target = $attempt->relationLoaded('quiz') && $attempt->quiz
-            ? $attempt->quiz
-            : $attempt;
-
-        $quizMetadata = array_merge([
-            'quiz_id'        => $attempt->quiz_id,
-            'attempt_id'     => $attempt->id,
-            'attempt_number' => $attempt->attempt_number,
-            'score'          => $attempt->score !== null ? (float) $attempt->score : null,
-            'is_passed'      => (bool) $attempt->is_passed,
-        ], $metadata);
+        $meta = $this->quizMetadata($attempt, $metadata) + [
+            'score'     => $attempt->score !== null ? (float) $attempt->score : null,
+            'is_passed' => (bool) $attempt->is_passed,
+        ];
 
         $activity = $this->recordActivity(
-            userId: $userId,
-            activityType: 'quiz_submitted',
-            target: $target,
-            durationSeconds: $durationSeconds,
-            metadata: $quizMetadata,
+            $userId, 'quiz_submitted', $target, $duration, $meta,
             occurredAt: $attempt->completed_at
         );
 
         $this->trackActiveSrlMaterial(
-            userId: $userId,
-            target: $target,
-            activityType: 'quiz_attempted',
-            durationSeconds: $durationSeconds,
-            isCompleted: (bool) $attempt->is_passed,
-            metadata: $quizMetadata
+            $userId, $target, 'quiz_attempted', $duration, (bool) $attempt->is_passed, $meta
         );
 
         return $activity;
     }
 
-    /**
-     * Catat aktivitas dari sesi SRL (Self-Regulated Learning).
-     * Jika target berupa Lesson, sekalian memperbarui learning_histories.
-     */
+    // ------------------------------------------------------------------
+    // SRL
+    // ------------------------------------------------------------------
+
+    /** Catat aktivitas sesi SRL. Kalau target Lesson, learning_histories ikut diperbarui. */
     public function recordSrlSessionActivity(
         int $userId,
         SrlLearningSession $session,
@@ -242,54 +200,41 @@ class LearningDataService
         array $metadata = []
     ): LearningActivity {
         if ($target instanceof Lesson) {
-            $isCompleted = (bool) ($metadata['is_completed'] ?? false);
+            $done = (bool) ($metadata['is_completed'] ?? false);
+
             $this->trackLessonProgress(
-                userId: $userId,
-                lessonId: $target->id,
-                status: $isCompleted ? LearningHistory::STATUS_COMPLETED : LearningHistory::STATUS_IN_PROGRESS,
-                progress: $isCompleted ? 100 : null,
-                additionalDurationSeconds: $durationSeconds
+                $userId,
+                $target->id,
+                $done ? LearningHistory::STATUS_COMPLETED : LearningHistory::STATUS_IN_PROGRESS,
+                $done ? 100 : null,
+                $durationSeconds
             );
         }
 
         return $this->recordActivity(
-            userId: $userId,
-            activityType: $activityType,
-            target: $target ?? $session,
-            durationSeconds: $durationSeconds,
-            metadata: array_merge([
-                'srl_session_id' => $session->id,
-            ], $metadata)
+            $userId,
+            $activityType,
+            $target ?? $session,
+            $durationSeconds,
+            ['srl_session_id' => $session->id] + $metadata
         );
     }
 
-    /**
-     * Catat materi yang diakses ke tabel srl_session_materials jika user
-     * memiliki sesi SRL yang sedang berjalan (in_progress).
-     */
-    public function trackActiveSrlMaterial(
-        int $userId,
-        Model $target,
-        string $activityType = 'viewed',
-        int $durationSeconds = 0,
-        bool $isCompleted = false,
-        array $metadata = []
-    ): ?SrlSessionMaterial {
-        $session = SrlLearningSession::where('user_id', $userId)
-            ->inProgress()
-            ->latest('id')
-            ->first();
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
 
-        if (! $session) {
-            return null;
-        }
+    private function quizTarget(QuizAttempt $attempt): Model
+    {
+        return $attempt->relationLoaded('quiz') && $attempt->quiz ? $attempt->quiz : $attempt;
+    }
 
-        return $session->trackMaterial(
-            target: $target,
-            activityType: $activityType,
-            additionalSeconds: $durationSeconds,
-            isCompleted: $isCompleted,
-            metadata: $metadata
-        );
+    private function quizMetadata(QuizAttempt $attempt, array $extra): array
+    {
+        return $extra + [
+            'quiz_id'        => $attempt->quiz_id,
+            'attempt_id'     => $attempt->id,
+            'attempt_number' => $attempt->attempt_number,
+        ];
     }
 }

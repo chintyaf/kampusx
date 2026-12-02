@@ -8,6 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+
+        // mendata apakah sebuah konten microlearning itu sudah pernah diselesaikan atau belum
         Schema::create('learning_completions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();

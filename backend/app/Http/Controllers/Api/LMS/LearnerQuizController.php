@@ -11,6 +11,7 @@ use App\Services\Lms\CompletionService;
 use App\Services\Lms\LearningDataService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class LearnerQuizController extends Controller
@@ -19,14 +20,11 @@ class LearnerQuizController extends Controller
     private const GRACE_SECONDS = 10;
 
     public function __construct(
-        private readonly LearningDataService $learningDataService,
-        private readonly CompletionService $completionService,
+        private readonly LearningDataService $learningData,
+        private readonly CompletionService $completion,
     ) {}
 
-    /**
-     * GET member/modules/{moduleId}/quiz
-     * Metadata kuis + riwayat attempt (untuk halaman detail modul).
-     */
+    /** GET member/modules/{moduleId}/quiz */
     public function show(Request $request, int $moduleId): JsonResponse
     {
         $quiz = $this->publishedQuiz($moduleId);
@@ -60,53 +58,37 @@ class LearnerQuizController extends Controller
         ]);
     }
 
-    /**
-     * POST member/modules/{moduleId}/quiz/start
-     * Mulai attempt baru, atau lanjutkan attempt in_progress (idempotent).
-     */
+    /** POST member/modules/{moduleId}/quiz/start — mulai attempt baru atau lanjutkan yang in_progress. */
     public function start(Request $request, int $moduleId): JsonResponse
     {
         $quiz   = $this->publishedQuiz($moduleId);
         $userId = $request->user()->id;
 
+        $questions = $quiz->questions()
+            ->with(['options' => fn ($q) => $q->orderBy('order_index')])
+            ->get();
+
+        abort_if($questions->isEmpty(), 422, 'Kuis ini belum memiliki soal.');
+
         $attempt = DB::transaction(function () use ($quiz, $userId) {
-            // Kunci baris kuis agar request ganda (mis. StrictMode / double click)
-            // tidak membuat dua attempt sekaligus.
+            // Kunci baris kuis agar request ganda (StrictMode / double click) tidak membuat dua attempt.
             Quiz::whereKey($quiz->id)->lockForUpdate()->first();
 
-            $existing = QuizAttempt::where('quiz_id', $quiz->id)
-                ->where('user_id', $userId)
-                ->where('status', 'in_progress')
-                ->first();
+            $attempts = QuizAttempt::where('quiz_id', $quiz->id)->where('user_id', $userId);
 
-            if ($existing) {
-                return $existing;
-            }
-
-            $nextNumber = (int) QuizAttempt::where('quiz_id', $quiz->id)
-                ->where('user_id', $userId)
-                ->max('attempt_number') + 1;
-
-            return QuizAttempt::create([
-                'user_id'        => $userId,
-                'quiz_id'        => $quiz->id,
-                'attempt_number' => $nextNumber,
-                'status'         => 'in_progress',
-                'started_at'     => now(),
-            ]);
+            return (clone $attempts)->where('status', 'in_progress')->first()
+                ?? QuizAttempt::create([
+                    'user_id'        => $userId,
+                    'quiz_id'        => $quiz->id,
+                    'attempt_number' => (int) $attempts->max('attempt_number') + 1,
+                    'status'         => 'in_progress',
+                    'started_at'     => now(),
+                ]);
         });
 
         if ($attempt->wasRecentlyCreated) {
             $attempt->setRelation('quiz', $quiz);
-            $this->learningDataService->recordQuizStarted($userId, $attempt, [
-                'module_id' => $moduleId,
-            ]);
-        }
-
-        $questions = $quiz->questions()->with(['options' => fn ($q) => $q->orderBy('order_index')])->get();
-
-        if ($questions->isEmpty()) {
-            abort(422, 'Kuis ini belum memiliki soal.');
+            $this->learningData->recordQuizStarted($userId, $attempt, ['module_id' => $moduleId]);
         }
 
         $saved = QuizAnswer::where('attempt_id', $attempt->id)
@@ -121,7 +103,7 @@ class LearnerQuizController extends Controller
                     'description'        => $quiz->description,
                     'time_limit_minutes' => $quiz->time_limit_minutes,
                     'passing_score'      => (float) $quiz->passing_score,
-                    // is_correct & explanation sengaja TIDAK dikirim di sini
+                    // is_correct & explanation sengaja TIDAK dikirim
                     'questions'          => $questions->map(fn ($q) => [
                         'id'       => $q->id,
                         'bloom'    => $q->bloom_level,
@@ -144,20 +126,14 @@ class LearnerQuizController extends Controller
         ]);
     }
 
-    /**
-     * PUT member/modules/{moduleId}/quiz/attempts/{attemptId}/answers
-     * Autosave satu jawaban.
-     */
+    /** PUT member/modules/{moduleId}/quiz/attempts/{attemptId}/answers — autosave satu jawaban. */
     public function saveAnswer(Request $request, int $moduleId, int $attemptId): JsonResponse
     {
         $quiz    = $this->publishedQuiz($moduleId);
         $attempt = $this->ownedAttempt($request, $quiz, $attemptId);
 
-        $this->ensureInProgress($attempt);
-
-        if ($this->isExpired($quiz, $attempt, self::GRACE_SECONDS)) {
-            abort(422, 'Waktu pengerjaan sudah habis.');
-        }
+        abort_if($attempt->status !== 'in_progress', 409, 'Attempt sudah diselesaikan.');
+        abort_if($this->isExpired($quiz, $attempt, self::GRACE_SECONDS), 422, 'Waktu pengerjaan sudah habis.');
 
         $data = $request->validate([
             'question_id' => ['required', 'integer'],
@@ -168,13 +144,11 @@ class LearnerQuizController extends Controller
         abort_if(! $question, 422, 'Soal tidak termasuk dalam kuis ini.');
 
         $optionId = $data['option_id'] ?? null;
-        if ($optionId !== null) {
-            abort_unless(
-                $question->options()->whereKey($optionId)->exists(),
-                422,
-                'Opsi tidak valid untuk soal ini.'
-            );
-        }
+        abort_if(
+            $optionId !== null && ! $question->options()->whereKey($optionId)->exists(),
+            422,
+            'Opsi tidak valid untuk soal ini.'
+        );
 
         QuizAnswer::updateOrCreate(
             ['attempt_id' => $attempt->id, 'question_id' => $question->id],
@@ -184,10 +158,7 @@ class LearnerQuizController extends Controller
         return response()->json(['data' => ['saved' => true]]);
     }
 
-    /**
-     * POST member/modules/{moduleId}/quiz/attempts/{attemptId}/submit
-     * Nilai attempt di server. Idempotent: submit ulang mengembalikan hasil yang sama.
-     */
+    /** POST member/modules/{moduleId}/quiz/attempts/{attemptId}/submit — idempotent. */
     public function submit(Request $request, int $moduleId, int $attemptId): JsonResponse
     {
         $quiz = $this->publishedQuiz($moduleId);
@@ -199,9 +170,9 @@ class LearnerQuizController extends Controller
             'answers.*.option_id'   => ['nullable', 'integer'],
         ]);
 
-        $wasJustGraded = false;
+        $justGraded = false;
 
-        $attempt = DB::transaction(function () use ($quiz, $attemptId, $payload, &$wasJustGraded) {
+        $attempt = DB::transaction(function () use ($quiz, $attemptId, $payload, &$justGraded) {
             $attempt = QuizAttempt::whereKey($attemptId)->lockForUpdate()->firstOrFail();
 
             if ($attempt->status !== 'in_progress') {
@@ -209,49 +180,43 @@ class LearnerQuizController extends Controller
             }
 
             $questions = $quiz->questions()->with('options')->get();
-
-            // Pilihan dari payload hanya dipakai jika masih dalam batas waktu;
-            // selebihnya dinilai dari jawaban yang sudah tersimpan (autosave).
-            $chosen = QuizAnswer::where('attempt_id', $attempt->id)
+            $chosen    = QuizAnswer::where('attempt_id', $attempt->id)
                 ->pluck('selected_option_id', 'question_id')
                 ->all();
 
+            // Jawaban dari payload hanya diterima selama masih dalam batas waktu.
             if (! $this->isExpired($quiz, $attempt, self::GRACE_SECONDS)) {
                 foreach ($payload['answers'] ?? [] as $row) {
                     $chosen[$row['question_id']] = $row['option_id'] ?? null;
                 }
             }
 
-            // Submit manual harus lengkap; jawaban parsial hanya diterima
-            // jika waktu sudah habis (auto-submit dari client).
+            // Submit manual harus lengkap; jawaban parsial hanya boleh saat waktu habis (auto-submit).
             if (! $this->isExpired($quiz, $attempt)) {
                 $unanswered = $questions->filter(fn ($q) => empty($chosen[$q->id]))->count();
                 abort_if($unanswered > 0, 422, 'Semua soal harus dijawab sebelum mengirim.');
             }
 
-            $correctCount = 0;
+            $correct = 0;
 
             foreach ($questions as $question) {
                 $optionId = $chosen[$question->id] ?? null;
                 $selected = $optionId ? $question->options->firstWhere('id', $optionId) : null;
-                $isCorrect = $selected ? (bool) $selected->is_correct : false;
-
-                if ($isCorrect) {
-                    $correctCount++;
-                }
+                $isCorrect = (bool) $selected?->is_correct;
+                $correct += $isCorrect;
 
                 QuizAnswer::updateOrCreate(
                     ['attempt_id' => $attempt->id, 'question_id' => $question->id],
                     [
                         'selected_option_id' => $selected?->id,
-                        'is_correct'         => $selected ? $isCorrect : false,
+                        'is_correct'         => $isCorrect,
                         'answered_at'        => $selected ? now() : null,
                     ]
                 );
             }
 
             $total = $questions->count();
-            $score = $total > 0 ? round(($correctCount / $total) * 100, 2) : 0;
+            $score = $total > 0 ? round($correct / $total * 100, 2) : 0;
 
             $attempt->update([
                 'score'        => $score,
@@ -260,25 +225,31 @@ class LearnerQuizController extends Controller
                 'completed_at' => now(),
             ]);
 
-            $wasJustGraded = true;
+            $justGraded = true;
 
             return $attempt->fresh();
         });
 
-        if ($wasJustGraded) {
-            $attempt->setRelation('quiz', $quiz);
-            $this->learningDataService->recordQuizSubmitted($request->user()->id, $attempt, [
-                'module_id' => $moduleId,
-            ]);
+        $attempt->setRelation('quiz', $quiz);
+
+        if ($justGraded) {
+            $this->learningData->recordQuizSubmitted($request->user()->id, $attempt, ['module_id' => $moduleId]);
         }
 
-        return response()->json(['data' => $this->resultPayload($quiz, $attempt)]);
+        // Kuis lulus memicu cek modul → path (aman dipanggil ulang).
+        $cascade = ['module_completed' => false, 'path_completed' => false, 'badges_awarded' => []];
+
+        if ($attempt->is_passed) {
+            $module  = Module::findOrFail($moduleId);
+            $cascade = $this->completion->onQuizPassed($request->user(), $module, $attempt);
+        }
+
+        return response()->json([
+            'data' => $this->resultPayload($quiz, $attempt) + $cascade,
+        ]);
     }
 
-    /**
-     * GET member/modules/{moduleId}/quiz/attempts/{attemptId}
-     * Hasil + review attempt yang sudah dinilai.
-     */
+    /** GET member/modules/{moduleId}/quiz/attempts/{attemptId} — hasil + review. */
     public function result(Request $request, int $moduleId, int $attemptId): JsonResponse
     {
         $quiz    = $this->publishedQuiz($moduleId);
@@ -289,15 +260,11 @@ class LearnerQuizController extends Controller
         return response()->json(['data' => $this->resultPayload($quiz, $attempt)]);
     }
 
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
+    // ---------------- Helpers ----------------
 
     private function publishedQuiz(int $moduleId): Quiz
     {
-        return Quiz::where('module_id', $moduleId)
-            ->where('is_published', true)
-            ->firstOrFail();
+        return Quiz::where('module_id', $moduleId)->where('is_published', true)->firstOrFail();
     }
 
     private function ownedAttempt(Request $request, Quiz $quiz, int $attemptId): QuizAttempt
@@ -308,12 +275,7 @@ class LearnerQuizController extends Controller
             ->firstOrFail();
     }
 
-    private function ensureInProgress(QuizAttempt $attempt): void
-    {
-        abort_if($attempt->status !== 'in_progress', 409, 'Attempt sudah diselesaikan.');
-    }
-
-    private function deadline(Quiz $quiz, QuizAttempt $attempt): ?\Illuminate\Support\Carbon
+    private function deadline(Quiz $quiz, QuizAttempt $attempt): ?Carbon
     {
         return $quiz->time_limit_minutes
             ? $attempt->started_at->copy()->addMinutes($quiz->time_limit_minutes)
@@ -331,7 +293,7 @@ class LearnerQuizController extends Controller
     {
         $deadline = $this->deadline($quiz, $attempt);
 
-        return $deadline !== null && now()->greaterThan($deadline->copy()->addSeconds($graceSeconds));
+        return $deadline !== null && now()->greaterThan($deadline->addSeconds($graceSeconds));
     }
 
     private function resultPayload(Quiz $quiz, QuizAttempt $attempt): array

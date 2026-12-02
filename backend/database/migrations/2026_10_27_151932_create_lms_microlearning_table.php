@@ -70,6 +70,7 @@ return new class extends Migration
             $table->unique(['lesson_id', 'skill_id']);
         });
 
+        // USER DATA
         Schema::create('enrollments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();

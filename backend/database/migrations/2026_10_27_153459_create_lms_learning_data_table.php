@@ -29,7 +29,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('lesson_id')->constrained()->cascadeOnDelete();
-            $table->enum('status', ['not_started', 'in_progress', 'completed'])->default('not_started');
+            $table->enum('status', ['in_progress', 'completed'])->default('in_progress');
             $table->decimal('progress', 5, 2)->default(0);
             $table->unsignedInteger('duration_seconds')->default(0);
             $table->timestamp('started_at')->nullable();
