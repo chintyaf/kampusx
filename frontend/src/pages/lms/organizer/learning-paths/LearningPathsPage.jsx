@@ -153,7 +153,7 @@ const LearningPathsPage = () => {
 				</div>
 				<div className="flex items-center gap-3">
 					<Link
-						to="/organizer/ai-studio/upload"
+						to="/organizer/microlearning"
 						className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-purple-200 bg-purple-50 text-purple-700 font-semibold text-sm hover:bg-purple-100 transition duration-150"
 					>
 						<Sparkles className="w-4 h-4 text-purple-600" />

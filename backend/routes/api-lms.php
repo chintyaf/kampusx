@@ -3,6 +3,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Lms\{
+    AiModuleGeneratorController,
     LearningPathController,
     ModuleController,
     LessonController,
@@ -61,6 +62,7 @@ Route::prefix('lms')->group(function () {
 
             Route::get('learning-paths', [LearningPathController::class, 'organizerIndex']);
             Route::post('learning-paths/{id}/update', [LearningPathController::class, 'update']);
+            Route::post('learning-paths/{id}/ai-publish', [AiModuleGeneratorController::class, 'publish']);
 
             Route::apiResource('modules', ModuleController::class);
             Route::apiResource('lessons', LessonController::class);

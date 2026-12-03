@@ -1,9 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useOutletContext } from 'react-router-dom';
-import { Form, Button, Row, Col, Spinner } from 'react-bootstrap';
+import { Form, Button, Row, Col, Spinner, Card } from 'react-bootstrap';
 import { Save, Plus, Trash2 } from 'lucide-react';
 import api from '@/api/axios';
 import { notify } from '@/utils/notify';
+
+// Action bar yang menempel di bawah area scroll
+const stickyBarStyle = {
+	position: 'sticky',
+	bottom: 12,
+	zIndex: 10,
+	display: 'flex',
+	justifyContent: 'flex-end',
+	alignItems: 'center',
+	gap: 12,
+	padding: '12px 16px',
+	marginTop: 24,
+	background: '#fff',
+	border: '1px solid #e5e9f0',
+	borderRadius: 8,
+	boxShadow: '0 -4px 12px rgba(15, 30, 61, 0.06)',
+};
 
 const ModuleInfoPage = () => {
 	const { moduleId, learningId } = useParams();
@@ -32,7 +49,8 @@ const ModuleInfoPage = () => {
 						title: data.title || '',
 						description: data.description || '',
 						learning_outcomes:
-							Array.isArray(data.learning_outcomes) && data.learning_outcomes.length > 0
+							Array.isArray(data.learning_outcomes) &&
+							data.learning_outcomes.length > 0
 								? data.learning_outcomes
 								: [''],
 						difficulty_level: data.difficulty_level || 'beginner',
@@ -135,111 +153,139 @@ const ModuleInfoPage = () => {
 				Atur informasi dasar, capaian pembelajaran, dan pengaturan module.
 			</p>
 
-			<Form onSubmit={handleSubmit} className="bg-white p-4 rounded border">
-				{/* Judul */}
-				<Form.Group className="mb-3">
-					<Form.Label>Judul Module</Form.Label>
-					<Form.Control
-						type="text"
-						name="title"
-						value={form.title}
-						onChange={handleChange}
-						maxLength={200}
-						placeholder="Masukkan judul module..."
-						required
-					/>
-					<Form.Text className="text-muted">Maksimal 200 karakter.</Form.Text>
-				</Form.Group>
+			<Form onSubmit={handleSubmit}>
+				{/* Kartu 1: Informasi dasar */}
+				<Card className="border-0 shadow-sm mb-4">
+					<Card.Body className="p-4">
+						<h5 className="mb-3">Informasi Dasar</h5>
 
-				{/* Deskripsi */}
-				<Form.Group className="mb-4">
-					<Form.Label>Deskripsi</Form.Label>
-					<Form.Control
-						as="textarea"
-						rows={4}
-						name="description"
-						value={form.description}
-						onChange={handleChange}
-						placeholder="Jelaskan materi yang akan dipelajari..."
-					/>
-				</Form.Group>
-
-				{/* Learning Outcomes */}
-				<Form.Group className="mb-4">
-					<Form.Label>Capaian Pembelajaran</Form.Label>
-					<Form.Text className="d-block text-muted mb-3">
-						Tentukan kemampuan yang diharapkan setelah menyelesaikan module.
-					</Form.Text>
-
-					{form.learning_outcomes.map((outcome, index) => (
-						<div key={index} className="d-flex gap-2 mb-2">
+						<Form.Group className="mb-3">
+							<Form.Label>Judul Module</Form.Label>
 							<Form.Control
 								type="text"
-								value={outcome}
-								onChange={(e) => handleOutcomeChange(index, e.target.value)}
-								placeholder={`Capaian pembelajaran ${index + 1}`}
-							/>
-
-							<Button
-								type="button"
-								variant="outline-danger"
-								onClick={() => removeOutcome(index)}
-								disabled={form.learning_outcomes.length === 1}
-							>
-								<Trash2 size={16} />
-							</Button>
-						</div>
-					))}
-
-					<Button type="button" variant="outline-primary" size="sm" onClick={addOutcome}>
-						<Plus size={15} className="me-1" />
-						Tambah Capaian
-					</Button>
-				</Form.Group>
-
-				<Row>
-					{/* Difficulty Level */}
-					<Col md={6}>
-						<Form.Group className="mb-3">
-							<Form.Label>Tingkat Kesulitan</Form.Label>
-							<Form.Select
-								name="difficulty_level"
-								value={form.difficulty_level}
+								name="title"
+								value={form.title}
 								onChange={handleChange}
-							>
-								<option value="beginner">Pemula (Beginner)</option>
-								<option value="intermediate">Menengah (Intermediate)</option>
-								<option value="advanced">Lanjutan (Advanced)</option>
-							</Form.Select>
-						</Form.Group>
-					</Col>
-
-					{/* Order Index */}
-					<Col md={6}>
-						<Form.Group className="mb-3">
-							<Form.Label>Urutan Module</Form.Label>
-							<Form.Control
-								type="number"
-								name="order_index"
-								min={1}
-								value={form.order_index}
-								onChange={handleChange}
+								maxLength={200}
+								placeholder="Masukkan judul module..."
 								required
 							/>
+							<Form.Text className="text-muted">
+								{form.title.length}/200 karakter.
+							</Form.Text>
 						</Form.Group>
-					</Col>
-				</Row>
 
-				{/* Status */}
-				<Form.Group className="mb-4">
-					<Form.Label>Status Module</Form.Label>
-					<Form.Select name="status" value={form.status} onChange={handleChange}>
-						<option value="draft">Draft</option>
-						<option value="published">Published</option>
-					</Form.Select>
-				</Form.Group>
+						<Form.Group>
+							<Form.Label>Deskripsi</Form.Label>
+							<Form.Control
+								as="textarea"
+								rows={4}
+								name="description"
+								value={form.description}
+								onChange={handleChange}
+								placeholder="Jelaskan materi yang akan dipelajari..."
+							/>
+						</Form.Group>
+					</Card.Body>
+				</Card>
 
-				<div className="d-flex justify-content-end">
+				{/* Kartu 2: Capaian pembelajaran */}
+				<Card className="border-0 shadow-sm mb-4">
+					<Card.Body className="p-4">
+						<h5 className="mb-1">Capaian Pembelajaran</h5>
+						<p className="text-muted small mb-3">
+							Tentukan kemampuan yang diharapkan setelah menyelesaikan module.
+						</p>
+
+						{form.learning_outcomes.map((outcome, index) => (
+							<div key={index} className="d-flex gap-2 mb-2">
+								<Form.Control
+									type="text"
+									value={outcome}
+									onChange={(e) => handleOutcomeChange(index, e.target.value)}
+									placeholder={`Capaian pembelajaran ${index + 1}`}
+								/>
+
+								<Button
+									type="button"
+									variant="outline-danger"
+									onClick={() => removeOutcome(index)}
+									disabled={form.learning_outcomes.length === 1}
+									aria-label={`Hapus capaian ${index + 1}`}
+								>
+									<Trash2 size={16} />
+								</Button>
+							</div>
+						))}
+
+						<Button
+							type="button"
+							variant="outline-primary"
+							size="sm"
+							onClick={addOutcome}
+							className="mt-1"
+						>
+							<Plus size={15} className="me-1" />
+							Tambah Capaian
+						</Button>
+					</Card.Body>
+				</Card>
+
+				{/* Kartu 3: Pengaturan (satu baris di layar lebar) */}
+				<Card className="border-0 shadow-sm">
+					<Card.Body className="p-4">
+						<h5 className="mb-3">Pengaturan</h5>
+						<Row>
+							<Col md={5}>
+								<Form.Group className="mb-3 mb-md-0">
+									<Form.Label>Tingkat Kesulitan</Form.Label>
+									<Form.Select
+										name="difficulty_level"
+										value={form.difficulty_level}
+										onChange={handleChange}
+									>
+										<option value="beginner">Pemula (Beginner)</option>
+										<option value="intermediate">
+											Menengah (Intermediate)
+										</option>
+										<option value="advanced">Lanjutan (Advanced)</option>
+									</Form.Select>
+								</Form.Group>
+							</Col>
+
+							<Col md={3}>
+								<Form.Group className="mb-3 mb-md-0">
+									<Form.Label>Urutan</Form.Label>
+									<Form.Control
+										type="number"
+										name="order_index"
+										min={1}
+										value={form.order_index}
+										onChange={handleChange}
+										required
+									/>
+								</Form.Group>
+							</Col>
+
+							<Col md={4}>
+								<Form.Group>
+									<Form.Label>Status</Form.Label>
+									<Form.Select
+										name="status"
+										value={form.status}
+										onChange={handleChange}
+									>
+										<option value="draft">Draft</option>
+										<option value="published">Published</option>
+									</Form.Select>
+								</Form.Group>
+							</Col>
+						</Row>
+					</Card.Body>
+				</Card>
+
+				{/* Action bar sticky */}
+				<div style={stickyBarStyle}>
 					<Button type="submit" disabled={saving}>
 						{saving ? (
 							<Spinner animation="border" size="sm" className="me-2" />

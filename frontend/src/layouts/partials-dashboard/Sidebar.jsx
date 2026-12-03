@@ -69,13 +69,12 @@ const Sidebar = ({ type, isSidebarCollapsed, setIsSidebarCollapsed }) => {
 				return {
 					...item,
 					path,
-					// ✅ Pastikan path pada submenu (jika ada) juga aman
+					// Biarkan submenu path relatif tetap relatif agar getSubmenuPath dapat menggabungkannya dengan parent path
 					submenu: item.submenu?.map((sub) => ({
 						...sub,
-						path:
-							sub.path && !sub.path.startsWith('/') && !sub.path.startsWith('http')
-								? `/${sub.path}`
-								: sub.path,
+						path: sub.path
+							? sub.path.replace(/:eventId|:slug/g, currentEventId)
+							: sub.path,
 					})),
 				};
 			});

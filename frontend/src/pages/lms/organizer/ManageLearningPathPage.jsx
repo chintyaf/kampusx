@@ -24,28 +24,28 @@ const ROUTES = {
 
 	preview: (learningId) => `/learner/learning-paths/${learningId}`,
 
-	editModule: (learningId, moduleId) => `${lp(learningId)}/edit-module/${moduleId}`,
+	editModule: (learningId, moduleId) => `${lp(learningId)}/modules/${moduleId}/info`,
 
 	newLessonManual: (learningId, moduleId) =>
-		`${lp(learningId)}/edit-module/${moduleId}/new?method=manual`,
+		`${lp(learningId)}/modules/${moduleId}/info`,
 
-	editLesson: (learningId, moduleId, lessonId) => `${ORG}/modules/${moduleId}?lesson=${lessonId}`,
+	editLesson: (learningId, moduleId, lessonId) =>
+		`${lp(learningId)}/modules/${moduleId}/lessons/${lessonId}`,
 
-	newQuiz: (learningId, moduleId) => `${lp(learningId)}/edit-module/${moduleId}/new?tab=quiz`,
+	newQuiz: (learningId, moduleId) => `${lp(learningId)}/modules/${moduleId}/quiz`,
 
-	editQuiz: (learningId, moduleId, quizId) =>
-		`${lp(learningId)}/edit-module/${moduleId}/${quizId}?tab=quiz`,
+	editQuiz: (learningId, moduleId) => `${lp(learningId)}/modules/${moduleId}/quiz`,
 
 	newLessonAI: (learningId, moduleId) =>
-		`${ORG}/ai-studio/upload?learningId=${learningId}&moduleId=${moduleId}`,
+		`${lp(learningId)}/generate?moduleId=${moduleId}`,
 
-	aiGenerate: (learningId) => `${ORG}/ai-studio/upload?learningId=${learningId}`,
+	aiGenerate: (learningId) => `${lp(learningId)}/generate`,
 
-	badges: (learningId) => `${ORG}/badges?learningId=${learningId}`,
+	badges: (learningId) => `${lp(learningId)}`,
 
-	events: (learningId) => `${ORG}/content?learningId=${learningId}`,
+	events: () => `${ORG}/daftar-acara`,
 
-	analytics: (learningId) => `${ORG}/logs?learningId=${learningId}`,
+	analytics: () => `${ORG}/dashboard`,
 };
 
 // ==================================

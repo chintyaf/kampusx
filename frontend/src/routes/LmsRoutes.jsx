@@ -35,7 +35,6 @@ import LessonEditorPage from '@/pages/lms/organizer/lms-editor/LessonEditorPage'
 import QuizEditorPage from '@/pages/lms/organizer/lms-editor/QuizEditorPage';
 
 import UploadPage from '@/pages/lms/organizer/ai-studio/upload/UploadPage';
-import ReviewPage from '@/pages/lms/organizer/ai-studio/review/ReviewPage';
 import JobMatchingPage from '../pages/lms/JobMatchingPage';
 
 export const LmsRoutes = () => {
@@ -84,6 +83,8 @@ export const LmsRoutes = () => {
 			<Route element={<OrgLmsLayout />}>
 				<Route element={<ProtectedRoute allowedRole={['admin', 'organizer']} />}>
 					<Route path="/organizer">
+						<Route index element={<Navigate to="dashboard" replace />} />
+
 						{/* GENERAL / OVERVIEW */}
 						<Route path="dashboard" element={<DashboardPage />} />
 						<Route path="microlearning" element={<OrgMicrolearning />} />
@@ -96,7 +97,7 @@ export const LmsRoutes = () => {
 						<Route path="learning-path/:learningId" element={<ManageLearningPathPage />} />
 						<Route path="learning-path/:learningId/edit" element={<EditLearningPathPage />} />
 						<Route path="learning-path/:learningId/generate" element={<UploadPage />} />
-						<Route path="learning-path/:learningId/review" element={<ReviewPage />} />
+						<Route path="learning-path/:learningId/review" element={<Navigate to="../generate" replace />} />
 						{/* ==== */}
 					</Route>
 				</Route>
@@ -109,18 +110,6 @@ export const LmsRoutes = () => {
 					<Route path="info" element={<ModuleInfoPage />} />
 					<Route path="lessons/:lessonId" element={<LessonEditorPage />} />
 					<Route path="quiz" element={<QuizEditorPage />} />
-				</Route>
-
-				<Route path="/organizer">
-					{/* MODULE */}
-					{/* <Route path="learning-path/:learningId/module/:moduleId" element={<EditModulePage />} /> */}
-
-					{/* ==== */}
-
-					{/* LESSON */}
-					{/* <Route path="learning-path/:learningId/edit-module/:moduleId/:lessonId" element={<EditLessonPage />} /> */}
-					{/* <Route path="modules/:moduleId" element={<EditLessonPage />} /> */}
-					{/* ==== */}
 				</Route>
 			</Route>
 		</Routes>

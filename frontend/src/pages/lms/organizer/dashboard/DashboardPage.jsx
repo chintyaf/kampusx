@@ -123,18 +123,18 @@ const DashboardPage = () => {
 				</div>
 				<div className="flex items-center gap-3">
 					<Link
-						to="/organizer/logs"
+						to="/organizer/microlearning"
 						className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-sm hover:bg-slate-50 transition"
 					>
-						<Clock className="w-4 h-4 text-slate-500" />
-						Lihat Log SRL & On-Chain
+						<BookOpen className="w-4 h-4 text-slate-500" />
+						Kelola Microlearning
 					</Link>
 					<Link
-						to="/organizer/ai-studio/upload"
+						to="/organizer/learning-path/add"
 						className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 text-white font-semibold text-sm hover:bg-purple-700 transition shadow-sm"
 					>
 						<Sparkles className="w-4 h-4" />
-						Generate Modul AI
+						Buat Learning Path
 					</Link>
 				</div>
 			</div>
@@ -286,7 +286,7 @@ const DashboardPage = () => {
 					</div>
 
 					<Link
-						to="/organizer/learning-paths"
+						to="/organizer/microlearning"
 						className="w-full py-2.5 rounded-xl border border-slate-200 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50 transition block"
 					>
 						Kelola & Sesuaikan Kurikulum
@@ -304,10 +304,10 @@ const DashboardPage = () => {
 						</p>
 					</div>
 					<Link
-						to="/organizer/ai-studio/review"
+						to="/organizer/microlearning"
 						className="text-xs font-semibold text-purple-600 hover:text-purple-700 flex items-center gap-1"
 					>
-						Buka Panel Review AI
+						Pilih Learning Path untuk Review AI
 						<ArrowRight className="w-3.5 h-3.5" />
 					</Link>
 				</div>
@@ -331,10 +331,10 @@ const DashboardPage = () => {
 							<div className="text-[11px] text-purple-600 font-medium mt-3 flex items-center justify-between">
 								<span>{act.tokens}</span>
 								<Link
-									to="/organizer/ai-studio/review"
+									to="/organizer/microlearning"
 									className="hover:underline flex items-center gap-1"
 								>
-									Review Sekarang
+									Lihat di Katalog
 									<ExternalLink className="w-3 h-3" />
 								</Link>
 							</div>

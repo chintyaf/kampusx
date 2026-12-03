@@ -1,5 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import api from '@/api/axios';
+import { notify } from '@/utils/notify';
 import {
 	Container,
 	Form,
@@ -237,7 +239,42 @@ const UploadPage = () => {
 	const [passingScore, setPassingScore] = useState(75);
 
 	const [isGenerating, setIsGenerating] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
+	const [isLoadingPath, setIsLoadingPath] = useState(true);
+	const [learningPathInfo, setLearningPathInfo] = useState(null);
 	const [errorMsg, setErrorMsg] = useState('');
+
+	useEffect(() => {
+		if (!learningId) {
+			setIsLoadingPath(false);
+			return;
+		}
+		let active = true;
+		setIsLoadingPath(true);
+		api.get(`/organizer/lms/learning-paths/${learningId}`)
+			.then((res) => {
+				const d = res.data?.data;
+				if (active && d) {
+					setLearningPathInfo({
+						title: d.title || 'Learning Path',
+						category: d.category || 'Umum',
+						level: d.difficulty_level || 'Intermediate',
+						description: d.description || '',
+					});
+				}
+			})
+			.catch(() => {
+				if (active) {
+					setLearningPathInfo(MOCK_LEARNING_PATH);
+				}
+			})
+			.finally(() => {
+				if (active) setIsLoadingPath(false);
+			});
+		return () => {
+			active = false;
+		};
+	}, [learningId]);
 	const [statusAlert, setStatusAlert] = useState(null);
 	const [configOpen, setConfigOpen] = useState(true);
 
@@ -369,18 +406,59 @@ const UploadPage = () => {
 			 */
 			await new Promise((resolve) => setTimeout(resolve, 1200));
 
-			const generatedModules = INITIAL_MOCK_MODULES.map((mod) => ({
-				...mod,
-				lessons: mod.lessons.map((lesson) => ({ ...lesson })),
-				quiz: {
-					...mod.quiz,
-					passingScore: Number(passingScore),
-					questions: mod.quiz.questions.map((question) => ({
-						...question,
-						options: [...question.options],
-					})),
-				},
-			}));
+			const targetModules = Math.max(1, Number(moduleCount) || 1);
+			const targetLessons = Math.max(1, Number(lessonsPerModule) || 1);
+			const targetQuestions = Math.max(1, Number(quizQuestionsPerModule) || 1);
+			const sourceName = pdfFile.name.replace(/\.pdf$/i, '');
+
+			const generatedModules = Array.from({ length: targetModules }, (_, mIdx) => {
+				const templateMod = INITIAL_MOCK_MODULES[mIdx % INITIAL_MOCK_MODULES.length];
+				const modId = `gen-mod-${Date.now()}-${mIdx + 1}`;
+
+				const lessons = Array.from({ length: targetLessons }, (__, lIdx) => {
+					const templateLesson =
+						templateMod.lessons[lIdx % templateMod.lessons.length];
+					return {
+						...templateLesson,
+						id: `${modId}-les-${lIdx + 1}`,
+						title:
+							lIdx < templateMod.lessons.length && mIdx < INITIAL_MOCK_MODULES.length
+								? templateLesson.title
+								: `${mIdx + 1}.${lIdx + 1} Topik ${lIdx + 1} — ${sourceName}`,
+						learningObjectives:
+							learningObjectives.trim() || templateLesson.learningObjectives,
+					};
+				});
+
+				const questions = Array.from({ length: targetQuestions }, (__, qIdx) => {
+					const templateQ =
+						templateMod.quiz.questions[qIdx % templateMod.quiz.questions.length];
+					return {
+						...templateQ,
+						id: `${modId}-q-${qIdx + 1}`,
+						question:
+							qIdx < templateMod.quiz.questions.length &&
+							mIdx < INITIAL_MOCK_MODULES.length
+								? templateQ.question
+								: `[Pertanyaan ${mIdx + 1}.${qIdx + 1}] ${templateQ.question}`,
+						options: [...templateQ.options],
+					};
+				});
+
+				return {
+					...templateMod,
+					id: modId,
+					title:
+						mIdx < INITIAL_MOCK_MODULES.length
+							? templateMod.title
+							: `Modul ${mIdx + 1}: Pendalaman ${sourceName}`,
+					lessons,
+					quiz: {
+						passingScore: Number(passingScore),
+						questions,
+					},
+				};
+			});
 
 			setModules(generatedModules);
 			setExpandedIds(generatedModules.map((mod) => mod.id));
@@ -615,34 +693,41 @@ const UploadPage = () => {
 	// SAVE & PUBLISH HANDLERS
 	// =====================================================
 
-	const handleSaveDraft = () => {
-		/*
-		 * TODO:
-		 * POST /api/organizer/learning-paths/{learningId}/draft
-		 *
-		 * Kirim modules ke Laravel backend.
-		 */
-		setStatusAlert({
-			variant: 'info',
-			message: 'Draft berhasil disimpan sementara (simulasi state).',
-		});
-		scrollToTop();
+	const persistGeneratedModules = async (status) => {
+		if (!learningId || modules.length === 0 || isSaving) return;
+		setIsSaving(true);
+		setErrorMsg('');
+
+		try {
+			const res = await api.post(`/organizer/lms/learning-paths/${learningId}/ai-publish`, {
+				status,
+				modules,
+			});
+
+			notify(
+				'success',
+				'Berhasil',
+				res.data?.message ||
+					(status === 'published'
+						? 'Modul AI berhasil dipublikasikan ke Learning Path!'
+						: 'Modul AI berhasil disimpan sebagai draft.'),
+			);
+			setShowPublishModal(false);
+			navigate(`/organizer/learning-path/${learningId}`);
+		} catch (err) {
+			const msg =
+				err?.response?.data?.message || 'Gagal menyimpan modul hasil generate ke database.';
+			setErrorMsg(msg);
+			notify('error', 'Gagal Menyimpan', msg);
+			scrollToTop();
+		} finally {
+			setIsSaving(false);
+		}
 	};
 
-	const handleConfirmPublish = () => {
-		/*
-		 * TODO:
-		 * POST /api/organizer/learning-paths/{learningId}/publish
-		 *
-		 * Kirim data modules yang sudah divalidasi.
-		 */
-		setShowPublishModal(false);
-		setStatusAlert({
-			variant: 'success',
-			message: 'Konten berhasil disetujui dan dipublikasikan ke Learning Path!',
-		});
-		scrollToTop();
-	};
+	const handleSaveDraft = () => persistGeneratedModules('draft');
+
+	const handleConfirmPublish = () => persistGeneratedModules('published');
 
 	// =====================================================
 	// RENDER: LEFT COLUMN
@@ -1278,13 +1363,19 @@ const UploadPage = () => {
 
 					{hasContent && (
 						<>
-							<Button variant="outline-primary" size="sm" onClick={handleSaveDraft}>
-								Simpan draft
+							<Button
+								variant="outline-primary"
+								size="sm"
+								onClick={handleSaveDraft}
+								disabled={isSaving}
+							>
+								{isSaving ? 'Menyimpan...' : 'Simpan draft'}
 							</Button>
 							<Button
 								variant="primary"
 								size="sm"
 								onClick={() => setShowPublishModal(true)}
+								disabled={isSaving}
 							>
 								Approve & publish
 							</Button>
@@ -1293,24 +1384,82 @@ const UploadPage = () => {
 				</div>
 			</div>
 
+			{/* STEP PROGRESS INDICATOR */}
+			<div className="p-3 px-4 mb-4 d-flex flex-wrap align-items-center gap-3" style={cardStyle}>
+				{[
+					{ step: 1, label: 'Upload & Konfigurasi', active: !hasContent, done: hasContent },
+					{
+						step: 2,
+						label: 'Review & Edit Konten',
+						active: hasContent && !showPublishModal,
+						done: showPublishModal,
+					},
+					{ step: 3, label: 'Simpan / Publikasikan', active: showPublishModal, done: false },
+				].map((item, idx) => (
+					<React.Fragment key={item.step}>
+						{idx > 0 && (
+							<span style={{ color: 'var(--border)', fontWeight: 700 }}>→</span>
+						)}
+						<div className="d-flex align-items-center gap-2">
+							<span
+								style={{
+									width: 24,
+									height: 24,
+									borderRadius: '50%',
+									display: 'inline-flex',
+									alignItems: 'center',
+									justifyContent: 'center',
+									fontSize: 12,
+									fontWeight: 700,
+									backgroundColor: item.done
+										? '#16a34a'
+										: item.active
+											? 'var(--primary)'
+											: '#e2e8f0',
+									color: item.done || item.active ? '#fff' : '#64748b',
+								}}
+							>
+								{item.done ? '✓' : item.step}
+							</span>
+							<span
+								className="fs-4"
+								style={{
+									fontWeight: item.active ? 600 : 500,
+									color: item.active ? 'var(--text)' : 'var(--muted)',
+								}}
+							>
+								{item.label}
+							</span>
+						</div>
+					</React.Fragment>
+				))}
+			</div>
+
 			{/* LEARNING PATH INFO */}
 			<div className="p-3 px-4 mb-4" style={cardStyle}>
-				<div className="d-flex justify-content-between align-items-start flex-wrap gap-3">
-					<div style={{ flex: 1, minWidth: '240px' }}>
-						<div className="fs-3 fw-semibold mb-1" style={{ color: 'var(--text)' }}>
-							{MOCK_LEARNING_PATH.title}
+				{isLoadingPath ? (
+					<div className="d-flex align-items-center gap-2 py-2" style={mutedStyle}>
+						<Spinner animation="border" size="sm" />
+						<span className="fs-4">Memuat informasi Learning Path...</span>
+					</div>
+				) : (
+					<div className="d-flex justify-content-between align-items-start flex-wrap gap-3">
+						<div style={{ flex: 1, minWidth: '240px' }}>
+							<div className="fs-3 fw-semibold mb-1" style={{ color: 'var(--text)' }}>
+								{learningPathInfo?.title}
+							</div>
+							<p className="fs-4 mb-0" style={mutedStyle}>
+								{learningPathInfo?.description}
+							</p>
 						</div>
-						<p className="fs-4" style={mutedStyle}>
-							{MOCK_LEARNING_PATH.description}
-						</p>
-					</div>
 
-					<div className="d-flex flex-wrap gap-2">
-						<NeutralPill>ID {learningId || '1'}</NeutralPill>
-						<InfoPill>{MOCK_LEARNING_PATH.category}</InfoPill>
-						<InfoPill>{MOCK_LEARNING_PATH.level}</InfoPill>
+						<div className="d-flex flex-wrap gap-2">
+							<NeutralPill>ID {learningId || '1'}</NeutralPill>
+							<InfoPill>{learningPathInfo?.category}</InfoPill>
+							<InfoPill>{learningPathInfo?.level}</InfoPill>
+						</div>
 					</div>
-				</div>
+				)}
 			</div>
 
 			{/* ALERTS */}
@@ -1607,7 +1756,7 @@ const UploadPage = () => {
 					</p>
 
 					<div className="fs-3 fw-semibold" style={{ color: 'var(--text)' }}>
-						{MOCK_LEARNING_PATH.title}
+						{learningPathInfo?.title || 'Learning Path'}
 					</div>
 
 					<div

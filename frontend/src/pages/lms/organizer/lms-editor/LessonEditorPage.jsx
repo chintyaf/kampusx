@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
-import { Form, Button, Card, Row, Col, Spinner, Nav, Badge } from 'react-bootstrap';
-import { Save, Trash2, BookOpen, ListChecks } from 'lucide-react';
+import { Form, Button, Card, Row, Col, Spinner, Nav, Badge, Alert } from 'react-bootstrap';
+import { Save, Trash2, BookOpen, ListChecks, AlertCircle } from 'lucide-react';
 import LessonQuizForm from './components/lesson/LessonQuizForm';
 import LessonContentForm from './components/lesson/LessonContentForm';
 import api from '@/api/axios';
@@ -29,6 +29,103 @@ const defaultQuizState = () => ({
 	questions: [createQuestion()],
 });
 
+/* ---------- Validasi (fungsi murni, mengembalikan daftar pesan) ---------- */
+
+const getLessonErrors = (lesson) => {
+	const errors = [];
+	if (!lesson.title.trim()) {
+		errors.push('Judul lesson wajib diisi.');
+	}
+	// Tambahkan aturan lain di sini, mis. video wajib punya URL:
+	// if (lesson.type === 'video' && !lesson.video_url.trim()) errors.push('URL video wajib diisi.');
+	return errors;
+};
+
+const getQuizErrors = (quiz) => {
+	const errors = [];
+
+	const passing = quiz.passing_score;
+	if (passing !== '' && (Number(passing) < 0 || Number(passing) > 100)) {
+		errors.push('Nilai kelulusan harus antara 0 dan 100.');
+	}
+
+	quiz.questions.forEach((question, index) => {
+		const no = index + 1;
+		const hasText = question.question_text.trim() !== '';
+		const filledOptions = question.options.filter((opt) => opt.option_text.trim() !== '');
+
+		// Soal tanpa teks tapi opsinya terisi akan dibuang diam-diam saat simpan
+		if (!hasText) {
+			if (filledOptions.length > 0) {
+				errors.push(`Pertanyaan ${no}: teks pertanyaan masih kosong.`);
+			}
+			return;
+		}
+
+		question.options.forEach((opt, i) => {
+			if (!opt.option_text.trim()) {
+				const label = opt.option_label || String.fromCharCode(65 + i);
+				errors.push(`Pertanyaan ${no}: opsi ${label} belum diisi.`);
+			}
+		});
+
+		if (!question.options.some((opt) => opt.is_correct)) {
+			errors.push(`Pertanyaan ${no}: pilih satu jawaban yang benar.`);
+		}
+	});
+
+	return errors;
+};
+
+/* ---------- Komponen kecil ---------- */
+
+const TabWarning = ({ count }) => (
+	<span
+		role="img"
+		aria-label={`${count} isian perlu diperbaiki`}
+		title={`${count} isian perlu diperbaiki`}
+		style={{
+			display: 'inline-block',
+			width: 8,
+			height: 8,
+			borderRadius: '50%',
+			background: '#dc3545',
+			flexShrink: 0,
+		}}
+	/>
+);
+
+const ErrorList = ({ errors }) => (
+	<Alert variant="danger" className="d-flex gap-2 align-items-start">
+		<AlertCircle size={18} className="mt-1 flex-shrink-0" />
+		<div>
+			<strong>Periksa kembali isian berikut:</strong>
+			<ul className="mb-0 mt-1 ps-3">
+				{errors.map((msg, i) => (
+					<li key={i}>{msg}</li>
+				))}
+			</ul>
+		</div>
+	</Alert>
+);
+
+// Action bar yang menempel di bawah area scroll
+const stickyBarStyle = {
+	position: 'sticky',
+	bottom: 12,
+	zIndex: 10,
+	display: 'flex',
+	justifyContent: 'space-between',
+	alignItems: 'center',
+	gap: 12,
+	padding: '12px 16px',
+	marginTop: 24,
+	background: '#fff',
+	border: '1px solid #e5e9f0',
+	borderRadius: 8,
+	boxShadow: '0 -4px 12px rgba(15, 30, 61, 0.06)',
+};
+
 const LessonEditorPage = () => {
 	const { learningId, moduleId, lessonId } = useParams();
 	const navigate = useNavigate();
@@ -38,6 +135,8 @@ const LessonEditorPage = () => {
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [deleting, setDeleting] = useState(false);
+	// Indikator error baru ditampilkan setelah user mencoba menyimpan
+	const [submitted, setSubmitted] = useState(false);
 
 	const [lesson, setLesson] = useState({
 		title: '',
@@ -53,6 +152,12 @@ const LessonEditorPage = () => {
 	});
 
 	const [quiz, setQuiz] = useState(defaultQuizState());
+
+	// Reset state "submitted" saat berpindah lesson
+	useEffect(() => {
+		setSubmitted(false);
+		setActiveTab('lesson');
+	}, [lessonId]);
 
 	useEffect(() => {
 		const fetchLessonData = async () => {
@@ -135,6 +240,12 @@ const LessonEditorPage = () => {
 		fetchLessonData();
 	}, [lessonId]);
 
+	// Dihitung ulang tiap lesson/quiz berubah, jadi titik peringatan hilang
+	// begitu masalahnya diperbaiki. Harus dipanggil sebelum early return.
+	const lessonErrors = useMemo(() => getLessonErrors(lesson), [lesson]);
+	const quizErrors = useMemo(() => getQuizErrors(quiz), [quiz]);
+	const totalErrors = lessonErrors.length + quizErrors.length;
+
 	const handleLessonChange = (e) => {
 		const { name, value } = e.target;
 
@@ -146,12 +257,17 @@ const LessonEditorPage = () => {
 
 	const handleSubmit = async (e) => {
 		e.preventDefault();
+		setSubmitted(true);
 
-		// Field "required" di tab yang tidak tampil tidak ikut divalidasi browser,
-		// jadi judul dicek manual di sini.
-		if (!lesson.title.trim()) {
+		// Validasi lintas-tab: pindah ke tab pertama yang bermasalah
+		if (lessonErrors.length > 0) {
 			setActiveTab('lesson');
-			notify('error', 'Judul Kosong', 'Judul lesson wajib diisi.');
+			notify('error', 'Data Belum Lengkap', lessonErrors[0]);
+			return;
+		}
+		if (quizErrors.length > 0) {
+			setActiveTab('quiz');
+			notify('error', 'Data Kuis Belum Lengkap', quizErrors[0]);
 			return;
 		}
 
@@ -215,6 +331,7 @@ const LessonEditorPage = () => {
 			}
 
 			notify('success', 'Berhasil', 'Lesson dan kuis berhasil disimpan.');
+			setSubmitted(false);
 
 			if (refreshModule) {
 				refreshModule();
@@ -266,6 +383,8 @@ const LessonEditorPage = () => {
 	}
 
 	const questionCount = quiz.questions.filter((q) => q.question_text.trim() !== '').length;
+	const showLessonWarning = submitted && lessonErrors.length > 0;
+	const showQuizWarning = submitted && quizErrors.length > 0;
 
 	return (
 		<div>
@@ -302,6 +421,7 @@ const LessonEditorPage = () => {
 					<Nav.Link eventKey="lesson" className="d-flex align-items-center gap-2">
 						<BookOpen size={16} />
 						Lesson
+						{showLessonWarning && <TabWarning count={lessonErrors.length} />}
 					</Nav.Link>
 				</Nav.Item>
 				<Nav.Item>
@@ -313,13 +433,17 @@ const LessonEditorPage = () => {
 								{questionCount}
 							</Badge>
 						)}
+						{showQuizWarning && <TabWarning count={quizErrors.length} />}
 					</Nav.Link>
 				</Nav.Item>
 			</Nav>
 
-			<Form onSubmit={handleSubmit}>
+			{/* noValidate: validasi ditangani manual agar bekerja lintas-tab */}
+			<Form onSubmit={handleSubmit} noValidate>
 				{activeTab === 'lesson' && (
 					<>
+						{showLessonWarning && <ErrorList errors={lessonErrors} />}
+
 						{/* Informasi Lesson */}
 						<Card className="border-0 shadow-sm mb-4">
 							<Card.Body className="p-4">
@@ -333,8 +457,12 @@ const LessonEditorPage = () => {
 										onChange={handleLessonChange}
 										maxLength={200}
 										placeholder="Masukkan judul lesson..."
+										isInvalid={showLessonWarning && !lesson.title.trim()}
 										required
 									/>
+									<Form.Control.Feedback type="invalid">
+										Judul lesson wajib diisi.
+									</Form.Control.Feedback>
 								</Form.Group>
 
 								<Row>
@@ -414,10 +542,24 @@ const LessonEditorPage = () => {
 					</>
 				)}
 
-				{activeTab === 'quiz' && <LessonQuizForm quiz={quiz} setQuiz={setQuiz} />}
+				{activeTab === 'quiz' && (
+					<>
+						{showQuizWarning && <ErrorList errors={quizErrors} />}
+						<LessonQuizForm quiz={quiz} setQuiz={setQuiz} />
+					</>
+				)}
 
-				{/* Tombol simpan tampil di kedua tab */}
-				<div className="d-flex justify-content-end mb-4">
+				{/* Action bar sticky, tampil di kedua tab */}
+				<div style={stickyBarStyle}>
+					{submitted && totalErrors > 0 ? (
+						<span className="text-danger small d-flex align-items-center gap-1">
+							<AlertCircle size={16} />
+							{totalErrors} isian perlu diperbaiki
+						</span>
+					) : (
+						<span />
+					)}
+
 					<Button type="submit" disabled={saving}>
 						{saving ? (
 							<Spinner animation="border" size="sm" className="me-2" />

@@ -25,7 +25,9 @@ const OrgLmsLayout = () => {
 	const isAdmin = pathname.startsWith('/admin');
 	const isInsideEvent = /^\/organizer\/[^/]+\/event-dashboard/.test(pathname);
 	const isOrganizer = pathname.startsWith('/organizer') && !isInsideEvent;
-	const isModuleEditor = pathname.startsWith('/organizer/modules/');
+	const isModuleEditor =
+		pathname.startsWith('/organizer/modules/') ||
+		/\/organizer\/learning-path\/[^/]+\/modules\//.test(pathname);
 
 	// 2. Tentukan sidebarType secara aman
 	let sidebarType = null; // Default null jika di luar area dashboard
@@ -46,7 +48,7 @@ const OrgLmsLayout = () => {
 			style={{
 				height: '100vh',
 				overflow: 'hidden',
-				backgroundColor: 'red',
+				backgroundColor: 'var(--color-bg, #f7f8fa)',
 			}}
 		>
 			{/* Kirim state dan toggle ke NavbarDashboard */}
