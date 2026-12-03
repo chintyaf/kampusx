@@ -23,7 +23,7 @@ import useSRLMaterialTracker from '@/hooks/useSRLMaterialTracker';
 const MIN_READ_SECONDS = 15; // batas bawah waktu baca
 const MAX_READ_SECONDS = 10; // batas atas waktu baca
 const READ_RATIO = 0.5; // % dari durasi lesson yang wajib dibaca
-	
+
 const QUIZ_TYPES = ['quiz', 'assessment'];
 
 // Waktu baca minimum berdasarkan durasi lesson (menit)
@@ -219,6 +219,7 @@ const LessonViewerPage = () => {
 	const hasScrolledToEnd = scrolledLessonId === lessonId;
 	const isReadingDone = isDetailReady && hasScrolledToEnd && remaining === 0;
 	const canComplete = isReadingDone && !isAlreadyCompleted && !isCompleting;
+	const canProceed = isReadingDone || isAlreadyCompleted || isQuiz;
 
 	// Hint di bawah tombol selesaikan
 	const completeHint = useMemo(() => {
@@ -228,6 +229,18 @@ const LessonViewerPage = () => {
 		if (remaining > 0) return 'Tunggu timer selesai untuk menyelesaikan lesson.';
 		return 'Scroll materi sampai bawah terlebih dahulu.';
 	}, [isReadingDone, remaining, hasScrolledToEnd]);
+
+	// Kuis hanya bisa dimulai jika semua lesson di modul sudah selesai
+	const allLessonsCompleted =
+		lessons.length > 0 && lessons.every((l) => completedLessonIds.has(l.id));
+	const isLastRemainingLesson =
+		lessons.length > 0 &&
+		!isAlreadyCompleted &&
+		lessons.every(
+			(l) => String(l.id) === String(currentLesson?.id) || completedLessonIds.has(l.id),
+		);
+	const showQuizAction = isLastRemainingLesson || (isLastLesson && allLessonsCompleted);
+	const isQuizBlockedAtLastLesson = isLastLesson && isAlreadyCompleted && !allLessonsCompleted;
 
 	// ------------------------------------------------
 	// IntersectionObserver: deteksi scroll sampai bawah konten
@@ -263,11 +276,6 @@ const LessonViewerPage = () => {
 		if (!isFirstLesson) goToLesson(lessons[currentIndex - 1].id);
 	};
 
-	const handleNextClick = useCallback(() => {
-		if (isLastLesson) navigate(quizUrl);
-		else if (currentIndex !== -1) goToLesson(lessons[currentIndex + 1].id);
-	}, [isLastLesson, currentIndex, lessons, goToLesson, navigate, quizUrl]);
-
 	// ------------------------------------------------
 	// Selesaikan lesson (simpan ke backend, lalu toast)
 	// ------------------------------------------------
@@ -289,19 +297,32 @@ const LessonViewerPage = () => {
 					metadata.durationSeconds || 0,
 				);
 
-				setCompletedLessonIds(new Set(result.completed_lesson_ids));
+				const updatedCompletedSet = new Set(result.completed_lesson_ids);
+				setCompletedLessonIds(updatedCompletedSet);
+
+				const isAllDone =
+					lessons.length > 0 && lessons.every((l) => updatedCompletedSet.has(l.id));
+				const nextTargetId =
+					result.next_lesson_id ||
+					lessons.find((l) => !updatedCompletedSet.has(l.id))?.id ||
+					null;
 
 				showLessonCompleteToast({
 					lesson: currentLesson,
 					durationSeconds: result.duration_seconds,
 					xpEarned: result.xp_earned,
 					progress: result.progress,
-					isLast: result.is_last,
-					onNext: !result.is_last ? () => goToLesson(result.next_lesson_id) : null,
-					onGoToQuiz: result.is_last ? () => navigate(quizUrl) : null,
+					isLast: isAllDone,
+					onNext: !isAllDone && nextTargetId ? () => goToLesson(nextTargetId) : null,
+					onGoToQuiz: isAllDone ? () => navigate(quizUrl) : null,
 				});
 
-				return result;
+				if (isAllDone) {
+					// Beri jeda agar learner bisa menikmati feedback reward
+					redirectTimerRef.current = setTimeout(() => navigate(quizUrl), 1600);
+				} else if (nextTargetId) {
+					goToLesson(nextTargetId);
+				}
 			} catch (err) {
 				setActionError(
 					err?.response?.data?.message || 'Gagal menyimpan progres. Coba lagi.',
@@ -316,31 +337,44 @@ const LessonViewerPage = () => {
 			isCompleting,
 			isQuiz,
 			isReadingDone,
-			moduleId,
+			moduleId, lessons,
 			goToLesson,
 			navigate,
 			quizUrl,
 		],
 	);
 
-	// Tombol "Selesaikan Lesson": durasi = waktu baca aktif (tab terlihat)
-	const handleCompleteClick = useCallback(
-		() => handleLessonComplete({ durationSeconds: elapsed }),
-		[handleLessonComplete, elapsed],
-	);
+	const handleCompleteClick = useCallback(async () => {
+		await handleLessonComplete({ durationSeconds: elapsed });
+	}, [handleLessonComplete, elapsed]);
 
-	// ------------------------------------------------
-	// Style tombol Selanjutnya
-	// Selalu bisa diklik; solid kalau lesson sudah selesai, outline kalau belum
-	// ------------------------------------------------
-	const NextIcon = isLastLesson ? Trophy : ChevronRight;
-	const nextLabel = isLastLesson ? 'Mulai Kuis' : 'Selanjutnya';
-	const nextAccent = isLastLesson ? 'var(--success, #198754)' : 'var(--primary)';
-	const isNextEmphasized = isAlreadyCompleted || isQuiz;
+	const handleNextClick = useCallback(async () => {
+		// Sudah pernah complete → cukup navigasi (hindari toast & request ganda)
+		if (isAlreadyCompleted) {
+			if (isLastLesson) {
+				if (allLessonsCompleted) navigate(quizUrl);
+				return;
+			}
+			if (currentIndex !== -1 && lessons[currentIndex + 1]) {
+				goToLesson(lessons[currentIndex + 1].id);
+			}
+			return;
+		}
 
-	const nextButtonStyle = isNextEmphasized
-		? { backgroundColor: nextAccent, borderColor: nextAccent, color: '#fff' }
-		: { backgroundColor: 'transparent', borderColor: nextAccent, color: nextAccent };
+		// handleLessonComplete sudah mengurus navigasi ke next lesson / kuis
+		await handleLessonComplete({ durationSeconds: elapsed });
+	}, [
+		isAlreadyCompleted,
+		isLastLesson,
+		allLessonsCompleted,
+		currentIndex,
+		lessons,
+		goToLesson,
+		navigate,
+		quizUrl,
+		handleLessonComplete,
+		elapsed,
+	]);
 
 	// ------------------------------------------------
 	// Render
@@ -365,6 +399,24 @@ const LessonViewerPage = () => {
 			</div>
 		);
 	}
+
+	// Tentukan label & aksi tombol kanan berdasarkan status baca & kelengkapan semua lesson
+	const isNextDisabled = !canProceed || isCompleting || isQuizBlockedAtLastLesson;
+	const nextButtonLabel =
+		showQuizAction || isQuizBlockedAtLastLesson ? 'Mulai Kuis' : 'Selanjutnya';
+	const nextButtonIcon =
+		showQuizAction || isQuizBlockedAtLastLesson ? (
+			<Trophy size={18} />
+		) : (
+			<ChevronRight size={18} />
+		);
+	const nextButtonAction = handleNextClick;
+	const nextButtonBg =
+		!canProceed || isQuizBlockedAtLastLesson
+			? 'var(--neutral-border)'
+			: showQuizAction
+				? 'var(--success, #198754)'
+				: 'var(--primary)';
 
 	return (
 		<div
@@ -470,26 +522,25 @@ const LessonViewerPage = () => {
 							Sebelumnya
 						</Button>
 
-						<div className="d-flex flex-column align-items-end gap-1">
-							<Button
-								onClick={handleNextClick}
-								className="d-flex align-items-center gap-2 px-3 py-2 fw-medium border"
-								style={nextButtonStyle}
-								title={
-									isNextEmphasized
-										? ''
-										: 'Lesson ini belum diselesaikan, jadi tidak akan tercatat selesai'
-								}
-							>
-								{nextLabel}
-								<NextIcon size={18} />
-							</Button>
-							{!isNextEmphasized && (
-								<small className="text-muted">
-									Lesson ini belum ditandai selesai
-								</small>
-							)}
-						</div>
+						<Button
+							onClick={nextButtonAction}
+							disabled={isNextDisabled}
+							title={
+								isQuizBlockedAtLastLesson
+									? 'Selesaikan semua materi terlebih dahulu untuk memulai kuis'
+									: undefined
+							}
+							className="d-flex align-items-center gap-2 px-3 py-2 fw-medium border-0"
+							style={{
+								backgroundColor: nextButtonBg,
+								opacity: isNextDisabled ? 0.6 : 1,
+								cursor: isNextDisabled ? 'not-allowed' : 'pointer',
+								color: '#fff',
+							}}
+						>
+							{nextButtonLabel}
+							{nextButtonIcon}
+						</Button>
 					</div>
 				</div>
 			</main>

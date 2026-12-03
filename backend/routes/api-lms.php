@@ -73,6 +73,7 @@ Route::prefix('lms')->group(function () {
 
             // Dashboard
             Route::get('dashboard', [LearningDashboardController::class, 'index']);
+            Route::get('achievements', [LearnerLearningPathController::class, 'myAchievements']);
 
             // Learning Paths
             Route::get('learning-paths/{id}', [LearnerLearningPathController::class, 'show']);

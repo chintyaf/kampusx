@@ -157,6 +157,66 @@ class LearnerLearningPathController extends Controller
     }
 
     /**
+     * GET /api/lms/member/achievements
+     * Semua badge (lms_user_badges) dan sertifikat (lms_user_certificates) milik user.
+     */
+    public function myAchievements(Request $request)
+    {
+        $userId = $request->user()->id;
+
+        $badges = LmsUserBadge::where('user_id', $userId)
+            ->orderByDesc('awarded_at')
+            ->get()
+            ->map(fn ($b) => [
+                'id'            => $b->id,
+                'completion_id' => $b->completion_id,
+                'badge_code'    => $b->badge_code,
+                'name'          => $b->name,
+                'description'   => $b->description,
+                'icon'          => $b->icon,
+                'awarded_at'    => $b->awarded_at?->toISOString(),
+            ])
+            ->values();
+
+        $certificates = LmsUserCertificate::with([
+            'learningPath:id,slug,title',
+            'completion:id,score,completed_at',
+        ])
+            ->where('user_id', $userId)
+            ->orderByDesc('issued_at')
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn ($c) => [
+                'id'                     => $c->id,
+                'learning_path_id'       => $c->learning_path_id,
+                'learning_path_slug'     => $c->learningPath?->slug,
+                'learning_path_title'    => $c->learningPath?->title,
+                'completion_id'          => $c->completion_id,
+                'certificate_number'     => $c->certificate_number,
+                'title'                  => $c->title ?: $c->learningPath?->title,
+                'description'            => $c->description,
+                'file_path'              => $c->file_path,
+                'issued_at'              => $c->issued_at?->toISOString(),
+                'status'                 => $c->status,
+                'external_credential_id' => $c->external_credential_id,
+                'external_response'      => $c->external_response,
+                'score'                  => $c->completion?->score !== null
+                    ? (int) round((float) $c->completion->score)
+                    : null,
+            ])
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'User achievements retrieved successfully.',
+            'data'    => [
+                'badges'       => $badges,
+                'certificates' => $certificates,
+            ],
+        ]);
+    }
+
+    /**
      * GET /api/lms/member/learning-paths/{id}/achievements
      * Badge yang didapat dari path ini + sertifikat (jika path selesai).
      */
