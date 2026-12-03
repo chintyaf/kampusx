@@ -21,6 +21,8 @@ use App\Http\Controllers\Api\Lms\{
     LearnerQuizController,
     LearnerQuizResultController,
     LearnerBadgeController,
+    LmsBookmarkController,
+    LmsCheckoutController,
     SrlLearningSessionController,
     JobMatchingController
 };
@@ -66,6 +68,15 @@ Route::prefix('lms')->group(function () {
             Route::apiResource('lesson-skills', LessonSkillController::class);
         });
 
+    // Bookmarks: Authentication Required
+    Route::middleware('auth:sanctum')
+        ->prefix('bookmarks')
+        ->group(function () {
+            Route::get('/', [LmsBookmarkController::class, 'index']);
+            Route::post('/', [LmsBookmarkController::class, 'store']);
+            Route::delete('{type}/{id}', [LmsBookmarkController::class, 'destroy']);
+        });
+
     // Member: Authentication Required
     Route::middleware('auth:sanctum')
         ->prefix('member')
@@ -79,6 +90,8 @@ Route::prefix('lms')->group(function () {
             Route::get('learning-paths/{id}', [LearnerLearningPathController::class, 'show']);
             Route::get('learning-paths/{id}/progress', [LearnerLearningPathController::class, 'progress']);
             Route::get('learning-paths/{id}/achievements', [LearnerLearningPathController::class, 'achievements']);
+            Route::post('learning-paths/{id}/checkout', [LmsCheckoutController::class, 'checkout']);
+            Route::get('orders/{orderId}/status', [LmsCheckoutController::class, 'status']);
             Route::post('learning-paths/{id}/send-credential', [CredentialApiController::class, 'sendCredential']);
 
             // Lesson Completion

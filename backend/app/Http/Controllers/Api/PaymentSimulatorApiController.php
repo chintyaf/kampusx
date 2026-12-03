@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\Enrollment;
+use App\Models\LmsOrder;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Ticket;
@@ -169,10 +171,18 @@ class PaymentSimulatorApiController extends Controller
         }
 
         $request->validate([
-            'order_id' => 'required|string|exists:orders,order_id',
+            'order_id' => 'required|string',
         ]);
 
         $status = $request->input('status', 'success'); // Default to success for backward compatibility
+
+        if (str_starts_with($request->order_id, 'LMS-')) {
+            return $this->handleLmsCallback($request->order_id, $status);
+        }
+
+        $request->validate([
+            'order_id' => 'exists:orders,order_id',
+        ]);
 
         DB::beginTransaction();
         try {
@@ -257,5 +267,54 @@ class PaymentSimulatorApiController extends Controller
                 'error'   => $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Memproses callback simulator untuk order Learning Path (LMS-...).
+     */
+    protected function handleLmsCallback(string $orderId, string $status)
+    {
+        $lmsOrder = LmsOrder::where('order_id', $orderId)->first();
+        if (!$lmsOrder) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'LMS Order tidak ditemukan.',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($lmsOrder, $status) {
+            if ($status === 'success') {
+                $lmsOrder->update([
+                    'status'  => 'paid',
+                    'paid_at' => now(),
+                ]);
+
+                Enrollment::firstOrCreate(
+                    [
+                        'user_id'          => $lmsOrder->user_id,
+                        'learning_path_id' => $lmsOrder->learning_path_id,
+                    ],
+                    [
+                        'status'           => 'active',
+                        'enrolled_at'      => now(),
+                        'last_accessed_at' => now(),
+                    ]
+                );
+            } else {
+                $mappedStatus = ($status === 'expired') ? 'expired' : 'cancelled';
+                $lmsOrder->update([
+                    'status'  => $mappedStatus,
+                    'paid_at' => null,
+                ]);
+            }
+        });
+
+        return response()->json([
+            'status'   => 'success',
+            'order_id' => $lmsOrder->order_id,
+            'message'  => $status === 'success'
+                ? 'Pembayaran learning path berhasil diverifikasi dan enrollment aktif.'
+                : 'Transaksi learning path dibatalkan atau kedaluwarsa.',
+        ]);
     }
 }

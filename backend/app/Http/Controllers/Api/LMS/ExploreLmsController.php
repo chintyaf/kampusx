@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\LMS;
 use App\Http\Controllers\Controller;
 use App\Models\LearningPath;
 use App\Models\Lesson;
+use App\Models\LmsBookmark;
 use App\Models\Module;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -289,6 +290,27 @@ class ExploreLmsController extends Controller
                     : '2026-09-22',
             ]);
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3.5. ATTACH BOOKMARK STATUS (IF AUTHENTICATED)
+        |--------------------------------------------------------------------------
+        */
+
+        $authUser = $request->user('sanctum');
+        $bookmarkKeys = [];
+        if ($authUser) {
+            $bookmarkKeys = LmsBookmark::where('user_id', $authUser->id)
+                ->get(['bookmarkable_type', 'bookmarkable_id'])
+                ->mapWithKeys(fn ($b) => [$b->bookmarkable_type . ':' . $b->bookmarkable_id => true])
+                ->all();
+        }
+
+        $items = $items->map(function ($item) use ($bookmarkKeys) {
+            $key = ($item['type'] ?? '') . ':' . ($item['rawId'] ?? '');
+            $item['isBookmarked'] = isset($bookmarkKeys[$key]);
+            return $item;
+        });
 
         /*
         |--------------------------------------------------------------------------

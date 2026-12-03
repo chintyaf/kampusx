@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Container, Row, Col, Spinner, Alert, Button } from 'react-bootstrap';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import api from '@/api/axios';
 import { useAuth } from '@/context/AuthContext'; // sesuaikan: yang penting bisa tahu user sudah login atau belum
 import LearningHeader from '@/pages/lms/learner/learning-path/LearningHeader';
@@ -47,6 +48,7 @@ const LearningPathDetailPage = () => {
 	const { isAuthenticated, loading: authLoading } = useAuth();
 	const navigate = useNavigate();
 	const location = useLocation();
+	const [searchParams, setSearchParams] = useSearchParams();
 
 	// --- Data publik ---
 	const [path, setPath] = useState(null);
@@ -63,6 +65,10 @@ const LearningPathDetailPage = () => {
 	// --- UI state ---
 	const [expandedModules, setExpandedModules] = useState({});
 	const [isBookmarked, setIsBookmarked] = useState(false);
+	const [isEnrolled, setIsEnrolled] = useState(false);
+	const [isEnrolling, setIsEnrolling] = useState(false);
+	const [pendingOrder, setPendingOrder] = useState(null);
+	const roadmapRef = useRef(null);
 
 	useEffect(() => {
 		if (!slug || authLoading) return;
@@ -78,24 +84,28 @@ const LearningPathDetailPage = () => {
 				const publicBase = `/lms/public/learning-paths/${slug}`;
 				const memberBase = `/lms/member/learning-paths/${slug}`;
 
-				const [pathRes, contentRes, progressRes, achievementsRes] = await Promise.all([
-					api.get(publicBase),
-					api.get(`${publicBase}/content`),
-					isAuthenticated ? api.get(`${memberBase}/progress`).catch(() => null) : null,
-					isAuthenticated
-						? api.get(`${memberBase}/achievements`).catch(() => null)
-						: null,
-				]);
+				const [pathRes, contentRes, memberPathRes, progressRes, achievementsRes] =
+					await Promise.all([
+						api.get(publicBase),
+						api.get(`${publicBase}/content`),
+						isAuthenticated ? api.get(memberBase).catch(() => null) : null,
+						isAuthenticated ? api.get(`${memberBase}/progress`).catch(() => null) : null,
+						isAuthenticated
+							? api.get(`${memberBase}/achievements`).catch(() => null)
+							: null,
+					]);
 
 				if (isCancelled) return;
 
 				const contentData = contentRes.data?.data ?? { modules: [], metrics: {} };
 				const progressData = progressRes?.data?.data ?? null;
-
-				console.log(pathRes, contentRes, progressRes, achievementsRes);
+				const memberPathData = memberPathRes?.data?.data ?? null;
 
 				setPath(pathRes.data?.data);
 				setContent(contentData);
+				setIsEnrolled(Boolean(memberPathData?.enrollment));
+				setIsBookmarked(Boolean(memberPathData?.is_bookmarked));
+				setPendingOrder(memberPathData?.pending_order ?? null);
 				setMember({
 					progress: progressData,
 					achievements: achievementsRes?.data?.data ?? EMPTY_MEMBER.achievements,
@@ -125,6 +135,46 @@ const LearningPathDetailPage = () => {
 		};
 	}, [slug, isAuthenticated, authLoading, reloadKey]);
 
+	// Sinkronisasi status order jika user kembali dari portal pembayaran (?order_id=LMS-...)
+	useEffect(() => {
+		const orderId = searchParams.get('order_id');
+		if (!orderId || !isAuthenticated || authLoading) return;
+
+		let cancelled = false;
+		const verifyOrder = async () => {
+			try {
+				const { data } = await api.get(`/lms/member/orders/${encodeURIComponent(orderId)}/status`);
+				if (cancelled) return;
+
+				if (data?.enrolled || data?.status === 'paid') {
+					setIsEnrolled(true);
+					setPendingOrder(null);
+					toast.success('Pembayaran berhasil! Anda kini terdaftar di learning path ini.');
+				} else if (data?.status === 'pending') {
+					toast('Pembayaran masih menunggu konfirmasi.');
+				} else if (data?.status) {
+					setPendingOrder(null);
+					toast.error(`Status pembayaran: ${data.status}`);
+				}
+			} catch (err) {
+				if (!cancelled) {
+					console.error('Gagal memeriksa status pembayaran:', err);
+				}
+			} finally {
+				if (!cancelled) {
+					const next = new URLSearchParams(searchParams);
+					next.delete('order_id');
+					setSearchParams(next, { replace: true });
+				}
+			}
+		};
+
+		verifyOrder();
+		return () => {
+			cancelled = true;
+		};
+	}, [searchParams, setSearchParams, isAuthenticated, authLoading]);
+
 	const modules = useMemo(
 		() => mergeModules(content.modules, member.progress),
 		[content.modules, member.progress],
@@ -148,16 +198,66 @@ const LearningPathDetailPage = () => {
 		return lessons.find((l) => !l.is_completed) ?? lessons[0] ?? null;
 	}, [modules]);
 
-	const handleStart = () => {
+	const handleStart = async () => {
 		if (!isAuthenticated) {
 			navigate('/login', { state: { from: location } });
 			return;
 		}
-		if (nextLesson) {
-			// 4. Sesuaikan dengan nested route: learning-paths/:slug/modules/:moduleId/lessons/:lessonId
-			navigate(
-				`/learner/learning-paths/${slug}/modules/${nextLesson.moduleId}/lessons/${nextLesson.id}`,
-			);
+		if (!isEnrolled && path?.id && !isEnrolling) {
+			setIsEnrolling(true);
+			try {
+				const price = Number(path.price ?? 0);
+				if (price > 0) {
+					const { data } = await api.post(`/lms/member/learning-paths/${path.id}/checkout`);
+					if (data?.enrolled) {
+						setIsEnrolled(true);
+						setPendingOrder(null);
+						toast.success(data?.message || 'Berhasil mendaftar ke learning path!');
+					} else if (data?.checkout_url) {
+						window.location.href = data.checkout_url;
+						return;
+					} else {
+						toast.error(data?.message || 'Gagal memulai pembayaran.');
+					}
+				} else {
+					await api.post('/lms/member/enrollments', { learning_path_id: path.id });
+					setIsEnrolled(true);
+					toast.success('Berhasil mendaftar ke learning path!');
+				}
+			} catch (err) {
+				console.error('Gagal melakukan enrollment/checkout:', err);
+				toast.error(err?.response?.data?.message || 'Gagal memproses pendaftaran.');
+			} finally {
+				setIsEnrolling(false);
+			}
+			return;
+		}
+		if (nextLesson?.moduleId) {
+			setExpandedModules((prev) => ({ ...prev, [nextLesson.moduleId]: true }));
+		}
+		roadmapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	};
+
+	const handleToggleBookmark = async () => {
+		if (!isAuthenticated) {
+			navigate('/login', { state: { from: location } });
+			return;
+		}
+		if (!path?.id) return;
+
+		const wasBookmarked = isBookmarked;
+		setIsBookmarked(!wasBookmarked);
+
+		try {
+			if (wasBookmarked) {
+				await api.delete(`/lms/bookmarks/learning_path/${path.id}`);
+			} else {
+				await api.post('/lms/bookmarks', { type: 'learning_path', id: path.id });
+			}
+		} catch (err) {
+			setIsBookmarked(wasBookmarked);
+			console.error('Gagal memperbarui bookmark:', err);
+			toast.error(err?.response?.data?.message || 'Gagal memperbarui bookmark.');
 		}
 	};
 
@@ -192,8 +292,11 @@ const LearningPathDetailPage = () => {
 				path={path}
 				metrics={metrics}
 				isAuthenticated={isAuthenticated}
+				isEnrolled={isEnrolled}
+				isEnrolling={isEnrolling}
+				hasPendingOrder={Boolean(pendingOrder?.checkout_url)}
 				isBookmarked={isBookmarked}
-				onToggleBookmark={() => setIsBookmarked((prev) => !prev)}
+				onToggleBookmark={handleToggleBookmark}
 				onStart={handleStart}
 			/>
 
@@ -201,14 +304,17 @@ const LearningPathDetailPage = () => {
 				<Row className="g-4">
 					<Col lg={8}>
 						{/* Kirim slug sebagai pathId agar link di dalam LearningModule otomatis memakai slug */}
-						<LearningModule
-							modules={modules}
-							pathId={slug}
-							slug={slug}
-							expandedModules={expandedModules}
-							onToggleModule={toggleModuleExpand}
-							isAuthenticated={isAuthenticated}
-						/>
+						<div ref={roadmapRef} id="roadmap-modul">
+							<LearningModule
+								modules={modules}
+								pathId={slug}
+								slug={slug}
+								expandedModules={expandedModules}
+								onToggleModule={toggleModuleExpand}
+								isAuthenticated={isAuthenticated}
+								isEnrolled={isEnrolled}
+							/>
+						</div>
 					</Col>
 
 					<Col lg={4}>

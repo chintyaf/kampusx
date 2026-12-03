@@ -40,17 +40,22 @@ const EnrolledModules = ({ modules = [], onContinue, onViewCertificate }) => {
 	const handleContinue = (m) => {
 		if (onContinue) {
 			onContinue(m);
+		} else if ((m?.learningPathSlug || m?.learningPathId) && (m?.targetModuleId || m?.id)) {
+			navigate(
+				`/learner/learning-paths/${m.learningPathSlug || m.learningPathId}/modules/${m.targetModuleId || m.id}`,
+			);
 		} else {
-			const targetId = m.id === 'enr-1' ? 'mod-arch-101' : m.id;
-			navigate(`/learner/modules/${targetId}`);
+			navigate('/explore-microlearning');
 		}
 	};
 
 	const handleViewCert = (m) => {
 		if (onViewCertificate) {
 			onViewCertificate(m);
+		} else if (m?.learningPathSlug || m?.learningPathId) {
+			navigate(`/learner/learning-paths/${m.learningPathSlug || m.learningPathId}/certificate`);
 		} else {
-			navigate('/learner/learning-paths/lp-1/certificate');
+			navigate('/learner/badges');
 		}
 	};
 

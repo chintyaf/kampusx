@@ -92,15 +92,26 @@ const LearningDashboard = () => {
 	// const learningReadiness = source.learningReadiness; // dipakai bila widget readiness diaktifkan lagi
 	const currentUser = dashboardData?.user ?? authUser;
 
-	// Navigasi: kirim ke halaman modul di dalam learning path-nya.
-	const handleOpenModule = (m) => {
+	// Navigasi: kirim ke halaman modul (atau fase SRL spesifik) di dalam learning path-nya.
+	const handleOpenModule = (m, phase = null) => {
 		const moduleId = m?.targetModuleId ?? m?.moduleId;
 		const pathKey = m?.learningPathSlug ?? m?.learningPathId;
 		if (!moduleId || !pathKey) return;
-		navigate(`/learner/learning-paths/${pathKey}/modules/${moduleId}`);
+
+		const base = `/learner/learning-paths/${pathKey}/modules/${moduleId}`;
+		if (phase === 'forethought') {
+			navigate(`${base}/forethought`);
+			return;
+		}
+		if (phase === 'reflection') {
+			navigate(`${base}/reflection`);
+			return;
+		}
+		navigate(base);
 	};
 
-	const handleContinueActive = () => handleOpenModule(activeModule);
+	const handleContinueActive = () =>
+		handleOpenModule(activeModule, activeModule?.srlPhase);
 
 	const handleExploreAll = () => navigate('/explore-microlearning');
 

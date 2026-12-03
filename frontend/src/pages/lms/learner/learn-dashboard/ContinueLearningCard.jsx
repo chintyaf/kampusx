@@ -23,9 +23,12 @@ const ContinueLearningCard = ({ module, onContinue, onViewAll }) => {
 	const handleContinue = () => {
 		if (onContinue) {
 			onContinue();
+		} else if (module?.learningPathSlug && (module?.targetModuleId || module?.id)) {
+			navigate(
+				`/learner/learning-paths/${module.learningPathSlug}/modules/${module.targetModuleId || module.id}`,
+			);
 		} else {
-			const targetModule = module?.id === 'mod-rest-api' ? 'mod-arch-101' : (module?.id || 'mod-arch-101');
-			navigate(`/learner/modules/${targetModule}`);
+			navigate('/explore-microlearning');
 		}
 	};
 

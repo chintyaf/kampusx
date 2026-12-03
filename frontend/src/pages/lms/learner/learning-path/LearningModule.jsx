@@ -8,6 +8,7 @@ const LearningModule = ({
 	modules = [],
 	pathId,
 	isAuthenticated = false,
+	isEnrolled = false,
 	expandedModules: externalExpanded,
 	onToggleModule,
 }) => {
@@ -57,16 +58,32 @@ const LearningModule = ({
 					</div>
 				)}
 
-				{modules.map((mod) => (
-					<ModuleCard
-						key={mod.id}
-						module={mod}
-						pathId={pathId}
-						isAuthenticated={isAuthenticated}
-						isExpanded={!!expandedState[mod.id]}
-						onToggle={() => handleToggle(mod.id)}
-					/>
-				))}
+				{modules.map((mod, idx) => {
+					const prevModule = idx > 0 ? modules[idx - 1] : null;
+					const sequentialLocked = Boolean(
+						isAuthenticated && isEnrolled && prevModule && prevModule.status !== 'completed',
+					);
+					const notEnrolledLocked = Boolean(isAuthenticated && !isEnrolled);
+					const isLocked = notEnrolledLocked || sequentialLocked;
+					const lockReason = notEnrolledLocked
+						? 'Daftar learning path untuk membuka modul'
+						: sequentialLocked
+							? 'Selesaikan modul sebelumnya terlebih dahulu'
+							: '';
+
+					return (
+						<ModuleCard
+							key={mod.id}
+							module={mod}
+							pathId={pathId}
+							isAuthenticated={isAuthenticated}
+							isLocked={isLocked}
+							lockReason={lockReason}
+							isExpanded={!!expandedState[mod.id]}
+							onToggle={() => handleToggle(mod.id)}
+						/>
+					);
+				})}
 			</div>
 		</Card>
 	);

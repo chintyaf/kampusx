@@ -42,6 +42,7 @@ class PublicLearningPathController extends Controller
                 'category'      => $path->category,
                 'categories'    => $path->categories ?? [],
                 'thumbnail_url' => $path->thumbnail_url,
+                'price'         => (int) ($path->price ?? 0),
                 'published_at'  => $path->published_at?->toISOString(),
                 'event_id'      => $path->event_id,
                 'event'         => $path->event,

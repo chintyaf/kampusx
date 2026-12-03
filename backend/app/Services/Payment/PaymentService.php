@@ -2,6 +2,8 @@
 
 namespace App\Services\Payment;
 
+use App\Models\Enrollment;
+use App\Models\LmsOrder;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\PointTransaction;
@@ -268,6 +270,15 @@ class PaymentService
                 ->first();
 
             if (!$order) {
+                $lmsOrder = LmsOrder::where('order_id', $transaction->order_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($lmsOrder) {
+                    $this->finalizeLmsOrder($lmsOrder, $transaction, $newStatus, $providerReference, $rawPayload);
+                    return;
+                }
+
                 Log::error("[PaymentService] Finalize gagal: Order tidak ditemukan.", [
                     'order_id' => $transaction->order_id,
                 ]);
@@ -419,5 +430,59 @@ class PaymentService
                 ]);
             }
         });
+    }
+
+    /**
+     * Finalisasi transaksi pembayaran untuk Learning Path (LmsOrder) secara idempotent.
+     */
+    protected function finalizeLmsOrder(
+        LmsOrder $lmsOrder,
+        PaymentTransaction $transaction,
+        string $newStatus,
+        ?string $providerReference = null,
+        array $rawPayload = []
+    ): void {
+        if ($lmsOrder->status === PaymentStatus::PAID) {
+            if ($newStatus === PaymentStatus::PAID) {
+                $transaction->update([
+                    'status'             => 'success',
+                    'provider_reference' => $providerReference ?: $transaction->provider_reference,
+                    'paid_at'            => $transaction->paid_at ?: now(),
+                ]);
+            }
+            return;
+        }
+
+        if ($newStatus === PaymentStatus::PAID) {
+            $lmsOrder->update([
+                'status'  => PaymentStatus::PAID,
+                'paid_at' => now(),
+            ]);
+
+            $transaction->update([
+                'status'             => 'success',
+                'provider_reference' => $providerReference ?: $transaction->provider_reference,
+                'paid_at'            => now(),
+                'raw_response'       => $rawPayload ?: $transaction->raw_response,
+            ]);
+
+            Enrollment::firstOrCreate(
+                [
+                    'user_id'          => $lmsOrder->user_id,
+                    'learning_path_id' => $lmsOrder->learning_path_id,
+                ],
+                [
+                    'status'           => 'active',
+                    'enrolled_at'      => now(),
+                    'last_accessed_at' => now(),
+                ]
+            );
+        } elseif (in_array($newStatus, [PaymentStatus::FAILED, PaymentStatus::EXPIRED, PaymentStatus::CANCELLED], true)) {
+            $lmsOrder->update(['status' => $newStatus]);
+            $transaction->update([
+                'status'       => $newStatus,
+                'raw_response' => $rawPayload ?: $transaction->raw_response,
+            ]);
+        }
     }
 }

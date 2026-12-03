@@ -6,8 +6,31 @@ import { BookOpen, Layers, Play, Bookmark, LogIn, ImageOff } from 'lucide-react'
 const ACCENT = '#00A8E8';
 const MUTED = '#94A3B8';
 
-const getCtaLabel = (isAuthenticated, progressPercent) => {
+const formatRupiah = (amount) =>
+	new Intl.NumberFormat('id-ID', {
+		style: 'currency',
+		currency: 'IDR',
+		maximumFractionDigits: 0,
+	}).format(amount);
+
+const getCtaLabel = (
+	isAuthenticated,
+	isEnrolled,
+	isEnrolling,
+	progressPercent,
+	price = 0,
+	hasPendingOrder = false,
+) => {
 	if (!isAuthenticated) return 'Login untuk Mulai Belajar';
+	if (isEnrolling) return price > 0 ? 'Memproses Pembayaran...' : 'Mendaftarkan...';
+	if (!isEnrolled) {
+		if (price > 0) {
+			return hasPendingOrder
+				? 'Lanjutkan Pembayaran'
+				: `Beli Learning Path · ${formatRupiah(price)}`;
+		}
+		return 'Daftar Learning Path';
+	}
 	if (progressPercent >= 100) return 'Pelajari Kembali';
 	if (progressPercent > 0) return 'Lanjutkan Belajar';
 	return 'Mulai Belajar';
@@ -103,6 +126,9 @@ const LearningHeader = ({
 	path,
 	metrics,
 	isAuthenticated = false,
+	isEnrolled = false,
+	isEnrolling = false,
+	hasPendingOrder = false,
 	isBookmarked = false,
 	onToggleBookmark,
 	onStart,
@@ -111,6 +137,7 @@ const LearningHeader = ({
 	const description = path?.description ?? '';
 	const thumbnailUrl = path?.thumbnail_url ?? null;
 	const instructor = path?.instructor ?? null;
+	const price = Number(path?.price ?? 0);
 	const moduleCount = metrics?.moduleCount ?? 0;
 	const lessonCount = metrics?.lessonCount ?? 0;
 	const progressPercent = metrics?.progressPercent ?? 0;
@@ -189,6 +216,20 @@ const LearningHeader = ({
 								<BookOpen size={15} style={{ color: ACCENT }} />
 								{lessonCount} Lesson
 							</span>
+							<span className="text-white-50">•</span>
+							<span
+								className="badge px-2 py-1 fw-semibold"
+								style={{
+									backgroundColor:
+										price > 0
+											? 'rgba(245, 158, 11, 0.2)'
+											: 'rgba(16, 185, 129, 0.2)',
+									color: price > 0 ? '#FCD34D' : '#6EE7B7',
+									border: `1px solid ${price > 0 ? 'rgba(245, 158, 11, 0.35)' : 'rgba(16, 185, 129, 0.35)'}`,
+								}}
+							>
+								{price > 0 ? formatRupiah(price) : 'Gratis'}
+							</span>
 							{isAuthenticated && progressPercent > 0 && (
 								<>
 									<span className="text-white-50">•</span>
@@ -211,13 +252,22 @@ const LearningHeader = ({
 									boxShadow: '0 4px 14px rgba(2, 128, 144, 0.4)',
 								}}
 								onClick={onStart}
-								disabled={lessonCount === 0}
+								disabled={lessonCount === 0 || isEnrolling}
 							>
 								<CtaIcon
 									size={16}
 									fill={isAuthenticated ? 'currentColor' : 'none'}
 								/>
-								<span>{getCtaLabel(isAuthenticated, progressPercent)}</span>
+								<span>
+									{getCtaLabel(
+										isAuthenticated,
+										isEnrolled,
+										isEnrolling,
+										progressPercent,
+										price,
+										hasPendingOrder,
+									)}
+								</span>
 							</Button>
 
 							<Button

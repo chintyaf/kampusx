@@ -1,7 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Container, Row, Col, Card, Button, Modal, ProgressBar } from 'react-bootstrap';
-import { motion } from 'framer-motion';
+import { Container, Row, Col, Card, Button, Modal, ProgressBar, Spinner, Alert } from 'react-bootstrap';
 import QRCode from 'react-qr-code';
 import {
 	Award,
@@ -19,73 +18,168 @@ import {
 	Lock,
 	GraduationCap,
 	BookOpen,
-	Sparkles,
-	Sliders,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { getLearningPath } from '@/pages/lms/mock-data/learningPathData';
+import api from '@/api/axios';
+
+const formatIndonesianDate = (isoString) => {
+	const date = isoString ? new Date(isoString) : new Date();
+	if (Number.isNaN(date.getTime())) return '-';
+	return new Intl.DateTimeFormat('id-ID', {
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+	}).format(date);
+};
 
 const LearningPathCertificatePage = () => {
-	const { pathId = 'lp-1' } = useParams();
+	const { slug, pathId } = useParams();
+	const pathIdentifier = slug || pathId;
 	const navigate = useNavigate();
 	const { user } = useAuth();
 	const certificatePrintRef = useRef(null);
 
-	const learningPath = getLearningPath(pathId);
-
-	// Hitung modul yang selesai
-	const totalModules = learningPath?.modules?.length || 6;
-	const completedModules =
-		learningPath?.modules?.filter((m) => m.status === 'completed')?.length || 2;
-
-	// State kelulusan: Jika 100% selesai, sertifikat terbuka
-	// Tersedia toggle untuk simulasi bagi penguji/reviewer
-	const [forceUnlocked, setForceUnlocked] = useState(true);
-	const isUnlocked = forceUnlocked || completedModules === totalModules;
+	const [learningPath, setLearningPath] = useState(null);
+	const [progressData, setProgressData] = useState(null);
+	const [achievementsData, setAchievementsData] = useState(null);
+	const [isLoading, setIsLoading] = useState(true);
+	const [error, setError] = useState(null);
 
 	const [copied, setCopied] = useState(false);
 	const [selectedCertModal, setSelectedCertModal] = useState(false);
 	const [shareModalOpen, setShareModalOpen] = useState(false);
 
-	// Data sertifikat
-	const recipientName =
-		user?.name || user?.full_name || 'Budi Santoso, S.Kom';
-	const credentialId = `KX-CERT-2026-${String(pathId).replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}-8921`;
-	const issueDate = new Intl.DateTimeFormat('id-ID', {
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric',
-	}).format(new Date());
+	const fetchCertificateData = useCallback(
+		async (signal) => {
+			if (!pathIdentifier) {
+				setError('Learning path tidak ditemukan.');
+				setIsLoading(false);
+				return;
+			}
 
-	const verificationUrl = `${window.location.origin}/certificate/verify/${credentialId}`;
+			setIsLoading(true);
+			setError(null);
 
-	// Payload On-Chain Kriptografis (Zero-Trust Standard)
-	const smartContractPayload = {
-		standard: 'ERC-1155',
-		network: 'Polygon PoS',
-		contractAddress: '0x71C849Aa68364d9E4105B853e5e4E9Fa65749A32',
-		tokenId: '204',
-		txHash: '0x8f2a1b9c3491901988b6a12b7a0d4c9f138e64ce91a82f349a12b7a0d4c9f138',
-		credentialId,
-		recipientName,
-		learningPathTitle: learningPath.title,
-		status: 'VERIFIED_PERMANENT',
-		issuedAt: Math.floor(Date.now() / 1000),
-		academicDirector: 'Dr. Hendra Wijaya, M.Sc.',
-		leadInstructor: learningPath.instructor?.name || 'Dr. Reza Fauzi',
-		issuerSecp256k1Signature:
-			'0x3b89e13f9c094271829aef104928bfa982c731049bca728104812f8e192a01947b19401928401928401928',
-	};
+			try {
+				const [pathRes, progressRes, achievementsRes] = await Promise.all([
+					api.get(`/lms/member/learning-paths/${pathIdentifier}`, { signal }),
+					api.get(`/lms/member/learning-paths/${pathIdentifier}/progress`, { signal }),
+					api.get(`/lms/member/learning-paths/${pathIdentifier}/achievements`, { signal }),
+				]);
+
+				setLearningPath(pathRes.data?.data || null);
+				setProgressData(progressRes.data?.data || null);
+				setAchievementsData(achievementsRes.data?.data || null);
+			} catch (err) {
+				if (err.code === 'ERR_CANCELED') return;
+				const status = err?.response?.status;
+				if (status === 404) {
+					setError('Learning path tidak ditemukan.');
+				} else {
+					setError(
+						err?.response?.data?.message ||
+							'Gagal memuat data sertifikat learning path.',
+					);
+				}
+			} finally {
+				if (!signal?.aborted) setIsLoading(false);
+			}
+		},
+		[pathIdentifier],
+	);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		fetchCertificateData(controller.signal);
+		return () => controller.abort();
+	}, [fetchCertificateData]);
 
 	const handlePrintCertificate = () => {
 		window.print();
 	};
+
+	const certificate = achievementsData?.certificate || null;
+	const modules = progressData?.modules || [];
+	const totalModules = progressData?.metrics?.moduleCount ?? modules.length ?? 0;
+	const completedModules =
+		progressData?.metrics?.completedModules ??
+		modules.filter((m) => m.status === 'completed').length;
+	const progressPercent =
+		progressData?.metrics?.progressPercent ??
+		(totalModules > 0 ? Math.round((completedModules / totalModules) * 100) : 0);
+
+	const isUnlocked = Boolean(
+		achievementsData?.is_completed ||
+			progressData?.is_completed ||
+			certificate?.status === 'issued' ||
+			(totalModules > 0 && completedModules === totalModules),
+	);
+
+	const recipientName = user?.name || user?.full_name || 'Learner KampusX';
+	const pathTitle = certificate?.title || learningPath?.title || 'Learning Path';
+	const backPathUrl = `/learner/learning-paths/${learningPath?.slug || pathIdentifier}`;
+
+	const credentialId =
+		certificate?.certificate_number ||
+		`KX-CERT-${learningPath?.id || String(pathIdentifier).replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
+	const issueDate = formatIndonesianDate(certificate?.issued_at);
+	const issueYear = certificate?.issued_at
+		? new Date(certificate.issued_at).getFullYear()
+		: new Date().getFullYear();
+	const issueMonth = certificate?.issued_at
+		? new Date(certificate.issued_at).getMonth() + 1
+		: new Date().getMonth() + 1;
+
+	const verificationUrl = `${window.location.origin}/certificate/verify/${credentialId}`;
+	const instructorName = learningPath?.creator?.name || 'Tim Akademik KampusX';
+	const categoryLabel =
+		learningPath?.category ||
+		(Array.isArray(learningPath?.categories) && learningPath.categories.length > 0
+			? learningPath.categories.join(', ')
+			: 'Microlearning');
+
+	const externalPayload = certificate?.external_response || null;
 
 	const handleCopyVerificationUrl = () => {
 		navigator.clipboard.writeText(verificationUrl);
 		setCopied(true);
 		setTimeout(() => setCopied(false), 2000);
 	};
+
+	if (isLoading) {
+		return (
+			<div
+				className="d-flex align-items-center justify-content-center"
+				style={{ background: '#F8FAFC', minHeight: '70vh' }}
+			>
+				<div className="text-center">
+					<Spinner animation="border" variant="primary" className="mb-2" />
+					<div className="text-muted small">Memuat data sertifikat...</div>
+				</div>
+			</div>
+		);
+	}
+
+	if (error || !learningPath) {
+		return (
+			<div
+				className="d-flex align-items-center justify-content-center p-4"
+				style={{ background: '#F8FAFC', minHeight: '70vh' }}
+			>
+				<div className="text-center" style={{ maxWidth: 440 }}>
+					<Alert variant="danger">{error || 'Data learning path tidak tersedia.'}</Alert>
+					<div className="d-flex justify-content-center gap-2">
+						<Button variant="outline-secondary" onClick={() => navigate(-1)}>
+							Kembali
+						</Button>
+						<Button variant="primary" onClick={() => fetchCertificateData()}>
+							Coba Lagi
+						</Button>
+					</div>
+				</div>
+			</div>
+		);
+	}
 
 	return (
 		<div style={{ background: '#F8FAFC', minHeight: '100vh', paddingBottom: 100 }}>
@@ -97,7 +191,7 @@ const LearningPathCertificatePage = () => {
 							<Button
 								variant="light"
 								className="rounded-circle p-2 border"
-								onClick={() => navigate(`/learner/learning-paths/${pathId}`)}
+								onClick={() => navigate(backPathUrl)}
 							>
 								<ChevronLeft size={20} />
 							</Button>
@@ -108,7 +202,7 @@ const LearningPathCertificatePage = () => {
 									</span>
 									<span className="text-muted small">• KampusX Academic Hub</span>
 								</div>
-								<h1 className="h6 fw-bold mb-0 text-dark">{learningPath.title}</h1>
+								<h1 className="h6 fw-bold mb-0 text-dark">{pathTitle}</h1>
 							</div>
 						</div>
 
@@ -156,7 +250,7 @@ const LearningPathCertificatePage = () => {
 									Sertifikat Kelulusan Masih Terkunci
 								</h2>
 								<p className="text-muted mx-auto mb-4" style={{ maxWidth: 500 }}>
-									Sertifikat kelulusan resmi hanya akan diterbitkan setelah kamu menyelesaikan seluruh {totalModules} modul pada kurikulum <strong>{learningPath.title}</strong>.
+									Sertifikat kelulusan resmi hanya akan diterbitkan setelah kamu menyelesaikan seluruh {totalModules} modul pada kurikulum <strong>{pathTitle}</strong>.
 								</p>
 
 								{/* Progress Tracker Bar */}
@@ -164,11 +258,11 @@ const LearningPathCertificatePage = () => {
 									<div className="d-flex justify-content-between align-items-center mb-2">
 										<span className="fw-semibold text-dark small">Progres Kurikulum</span>
 										<span className="fw-bold text-primary small">
-											{completedModules} dari {totalModules} Modul Selesai ({Math.round((completedModules / totalModules) * 100)}%)
+											{completedModules} dari {totalModules} Modul Selesai ({progressPercent}%)
 										</span>
 									</div>
 									<ProgressBar
-										now={(completedModules / totalModules) * 100}
+										now={progressPercent}
 										variant="primary"
 										style={{ height: 10, borderRadius: 10 }}
 									/>
@@ -178,7 +272,7 @@ const LearningPathCertificatePage = () => {
 											Daftar Modul yang Perlu Dituntaskan:
 										</span>
 										<div className="d-flex flex-column gap-2">
-											{learningPath.modules?.map((mod, idx) => (
+											{modules.map((mod, idx) => (
 												<div
 													key={mod.id || idx}
 													className="d-flex align-items-center justify-content-between small p-2 rounded bg-white border"
@@ -192,14 +286,22 @@ const LearningPathCertificatePage = () => {
 																style={{ width: 16, height: 16 }}
 															/>
 														)}
-														<span className={mod.status === 'completed' ? 'text-decoration-line-through text-muted' : 'text-dark fw-semibold'}>
-															Modul {mod.number || idx + 1}: {mod.title}
+														<span
+															className={
+																mod.status === 'completed'
+																	? 'text-decoration-line-through text-muted'
+																	: 'text-dark fw-semibold'
+															}
+														>
+															Modul {idx + 1}: {mod.title}
 														</span>
 													</div>
 													{mod.status === 'completed' ? (
 														<span className="badge bg-success-subtle text-success">Selesai</span>
 													) : (
-														<span className="badge bg-secondary-subtle text-secondary">Belum</span>
+														<span className="badge bg-secondary-subtle text-secondary">
+															{mod.status === 'in_progress' ? 'Berjalan' : 'Belum'}
+														</span>
 													)}
 												</div>
 											))}
@@ -211,7 +313,7 @@ const LearningPathCertificatePage = () => {
 									<Button
 										variant="primary"
 										className="rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
-										onClick={() => navigate(`/learner/learning-paths/${pathId}`)}
+										onClick={() => navigate(backPathUrl)}
 									>
 										<BookOpen size={16} />
 										Lanjutkan Belajar Modul
@@ -249,34 +351,53 @@ const LearningPathCertificatePage = () => {
 										</div>
 										<div>
 											<h4 className="fw-bold text-emerald-950 mb-1" style={{ fontSize: '1.15rem' }}>
-												Sertifikat Digital Terverifikasi Resmi
+												{certificate?.status === 'pending'
+													? 'Kelulusan Tercatat (Menunggu Penerbitan Kredensial)'
+													: 'Sertifikat Digital Terverifikasi Resmi'}
 											</h4>
 											<p className="text-emerald-800 small mb-0">
-												Kredensial ini tercatat pada KampusX Smart Contract Ledger dengan enkripsi ECDSA anti-pemalsuan.
+												Nomor Sertifikat: <span className="font-monospace fw-semibold">{credentialId}</span>
+												{certificate?.external_credential_id
+													? ` • Credential ID: ${certificate.external_credential_id}`
+													: ''}
 											</p>
 										</div>
 									</div>
 
 									<div className="d-flex align-items-center gap-2">
-										<Button
-											variant="outline-success"
-											size="sm"
-											className="rounded-pill fw-semibold px-3 bg-white d-inline-flex align-items-center gap-1.5"
-											onClick={() => setSelectedCertModal(true)}
-										>
-											<FileCode size={15} />
-											Lihat On-Chain Proof
-										</Button>
+										{externalPayload && (
+											<Button
+												variant="outline-success"
+												size="sm"
+												className="rounded-pill fw-semibold px-3 bg-white d-inline-flex align-items-center gap-1.5"
+												onClick={() => setSelectedCertModal(true)}
+											>
+												<FileCode size={15} />
+												Lihat Detail Kredensial
+											</Button>
+										)}
 
-										<Button
-											variant="success"
-											size="sm"
-											className="rounded-pill fw-bold px-3.5 d-inline-flex align-items-center gap-1.5 shadow-xs"
-											onClick={handlePrintCertificate}
-										>
-											<Download size={15} />
-											Unduh PDF
-										</Button>
+										{certificate?.file_path ? (
+											<a
+												href={certificate.file_path}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="btn btn-success btn-sm rounded-pill fw-bold px-3.5 d-inline-flex align-items-center gap-1.5 shadow-xs text-decoration-none"
+											>
+												<Download size={15} />
+												Unduh PDF
+											</a>
+										) : (
+											<Button
+												variant="success"
+												size="sm"
+												className="rounded-pill fw-bold px-3.5 d-inline-flex align-items-center gap-1.5 shadow-xs"
+												onClick={handlePrintCertificate}
+											>
+												<Download size={15} />
+												Unduh PDF
+											</Button>
+										)}
 									</div>
 								</div>
 							</div>
@@ -490,10 +611,10 @@ const LearningPathCertificatePage = () => {
 												className="fw-extrabold mb-1"
 												style={{ fontSize: '1.35rem', color: '#0B2545' }}
 											>
-												{learningPath.title}
+												{pathTitle}
 											</h4>
 											<div className="text-muted small">
-												Kategori: {learningPath.category || 'AI & Distributed Engineering'} • Level: {learningPath.level || 'Menengah'} • Total {totalModules} Modul Pembelajaran
+												Kategori: {categoryLabel} • Total {totalModules} Modul Pembelajaran
 											</div>
 										</div>
 									</div>
@@ -504,7 +625,6 @@ const LearningPathCertificatePage = () => {
 											{/* Tanda Tangan Direktur Akademik */}
 											<Col xs={4}>
 												<div className="d-flex flex-column align-items-center">
-													{/* Simulated Digital Signature */}
 													<div
 														className="font-serif text-primary"
 														style={{
@@ -541,14 +661,14 @@ const LearningPathCertificatePage = () => {
 														value={verificationUrl}
 														size={72}
 														style={{ height: 'auto', maxWidth: '100%', width: '100%' }}
-														viewBox={`0 0 72 72`}
+														viewBox="0 0 72 72"
 													/>
 												</div>
 												<div
 													className="badge bg-warning text-dark px-2.5 py-1 rounded-pill fw-bold"
 													style={{ fontSize: '0.68rem', letterSpacing: '0.04em' }}
 												>
-													✓ SMART CONTRACT VERIFIED
+													✓ KAMPUSX VERIFIED
 												</div>
 												<div className="text-muted mt-1" style={{ fontSize: '0.68rem' }}>
 													Diterbitkan: {issueDate}
@@ -568,14 +688,14 @@ const LearningPathCertificatePage = () => {
 															height: 48,
 														}}
 													>
-														Reza Fauzi
+														{instructorName}
 													</div>
 													<div
 														className="border-top border-dark w-75 pt-1 mt-1"
 														style={{ borderColor: '#64748B' }}
 													>
 														<div className="fw-bold text-dark small">
-															{learningPath.instructor?.name || 'Dr. Reza Fauzi'}
+															{instructorName}
 														</div>
 														<div className="text-muted" style={{ fontSize: '0.7rem' }}>
 															Lead Curriculum Mentor
@@ -593,7 +713,7 @@ const LearningPathCertificatePage = () => {
 								<Button
 									variant="outline-secondary"
 									className="rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
-									onClick={() => navigate(`/learner/learning-paths/${pathId}`)}
+									onClick={() => navigate(backPathUrl)}
 								>
 									<BookOpen size={16} />
 									Kembali ke Roadmap Kurikulum
@@ -625,78 +745,80 @@ const LearningPathCertificatePage = () => {
 			</Container>
 
 			{/* ================================================================= */}
-			{/* MODAL: ON-CHAIN TELEMETRY PAYLOAD                                 */}
+			{/* MODAL: EXTERNAL CREDENTIAL PAYLOAD                                */}
 			{/* ================================================================= */}
-			<Modal
-				show={selectedCertModal}
-				onHide={() => setSelectedCertModal(false)}
-				centered
-				size="lg"
-			>
-				<div className="bg-slate-900 rounded-4 p-4 text-white border border-slate-700">
-					<div className="d-flex align-items-center justify-content-between pb-3 border-bottom border-slate-800 mb-3">
-						<div className="d-flex align-items-center gap-2">
-							<ShieldCheck size={24} className="text-emerald-400" />
-							<div>
-								<h5 className="fw-bold mb-0 text-white">Cryptographic Certificate Payload</h5>
-								<p className="text-slate-400 small mb-0 font-monospace">Token ID: #204 • Polygon PoS</p>
+			{externalPayload && (
+				<Modal
+					show={selectedCertModal}
+					onHide={() => setSelectedCertModal(false)}
+					centered
+					size="lg"
+				>
+					<div className="bg-slate-900 rounded-4 p-4 text-white border border-slate-700">
+						<div className="d-flex align-items-center justify-content-between pb-3 border-bottom border-slate-800 mb-3">
+							<div className="d-flex align-items-center gap-2">
+								<ShieldCheck size={24} className="text-emerald-400" />
+								<div>
+									<h5 className="fw-bold mb-0 text-white">Detail Kredensial Sertifikat</h5>
+									<p className="text-slate-400 small mb-0 font-monospace">
+										{credentialId}
+									</p>
+								</div>
 							</div>
+							<Button
+								variant="link"
+								className="text-slate-400 p-0"
+								onClick={() => setSelectedCertModal(false)}
+							>
+								<X size={20} />
+							</Button>
 						</div>
-						<Button
-							variant="link"
-							className="text-slate-400 p-0"
-							onClick={() => setSelectedCertModal(false)}
-						>
-							<X size={20} />
-						</Button>
-					</div>
 
-					<div className="space-y-1 mb-3 small text-slate-300 font-monospace">
-						<div className="d-flex justify-content-between py-1 border-bottom border-slate-800">
-							<span className="text-slate-400">Contract Address:</span>
-							<span className="text-emerald-400">{smartContractPayload.contractAddress}</span>
+						{certificate?.external_credential_id && (
+							<div className="space-y-1 mb-3 small text-slate-300 font-monospace">
+								<div className="d-flex justify-content-between py-1 border-bottom border-slate-800">
+									<span className="text-slate-400">External Credential ID:</span>
+									<span className="text-emerald-400">
+										{certificate.external_credential_id}
+									</span>
+								</div>
+							</div>
+						)}
+
+						<div className="position-relative bg-slate-950 p-3 rounded-3 border border-slate-800 font-monospace small mb-3">
+							<Button
+								variant="secondary"
+								size="sm"
+								className="position-absolute top-2 end-2 d-inline-flex align-items-center gap-1"
+								onClick={() => {
+									navigator.clipboard.writeText(
+										JSON.stringify(externalPayload, null, 2),
+									);
+									setCopied(true);
+									setTimeout(() => setCopied(false), 2000);
+								}}
+							>
+								{copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+								{copied ? 'Tersalin' : 'Salin JSON'}
+							</Button>
+							<pre className="text-emerald-400 mb-0" style={{ maxHeight: 220, overflowY: 'auto' }}>
+								{JSON.stringify(externalPayload, null, 2)}
+							</pre>
 						</div>
-						<div className="d-flex justify-content-between py-1 border-bottom border-slate-800">
-							<span className="text-slate-400">Transaction Hash:</span>
-							<span className="text-blue-400 truncate text-truncate" style={{ maxWidth: 300 }}>
-								{smartContractPayload.txHash}
-							</span>
+
+						<div className="d-flex justify-content-end align-items-center pt-2">
+							<Button
+								variant="secondary"
+								size="sm"
+								className="px-4 rounded-pill"
+								onClick={() => setSelectedCertModal(false)}
+							>
+								Tutup
+							</Button>
 						</div>
 					</div>
-
-					{/* JSON Preformatted Code */}
-					<div className="position-relative bg-slate-950 p-3 rounded-3 border border-slate-800 font-monospace small mb-3">
-						<Button
-							variant="secondary"
-							size="sm"
-							className="position-absolute top-2 end-2 d-inline-flex align-items-center gap-1"
-							onClick={() => {
-								navigator.clipboard.writeText(JSON.stringify(smartContractPayload, null, 2));
-								setCopied(true);
-								setTimeout(() => setCopied(false), 2000);
-							}}
-						>
-							{copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-							{copied ? 'Tersalin' : 'Salin JSON'}
-						</Button>
-						<pre className="text-emerald-400 mb-0" style={{ maxHeight: 220, overflowY: 'auto' }}>
-							{JSON.stringify(smartContractPayload, null, 2)}
-						</pre>
-					</div>
-
-					<div className="d-flex justify-content-between align-items-center pt-2">
-						<span className="text-slate-400 small">ECDSA secp256k1 Signature Verified ✓</span>
-						<Button
-							variant="secondary"
-							size="sm"
-							className="px-4 rounded-pill"
-							onClick={() => setSelectedCertModal(false)}
-						>
-							Tutup
-						</Button>
-					</div>
-				</div>
-			</Modal>
+				</Modal>
+			)}
 
 			{/* ================================================================= */}
 			{/* MODAL: BAGIKAN KE LINKEDIN & MEDIA SOSIAL                         */}
@@ -715,7 +837,7 @@ const LearningPathCertificatePage = () => {
 						>
 							<GraduationCap size={36} />
 						</div>
-						<h5 className="fw-bold mb-1">{learningPath.title}</h5>
+						<h5 className="fw-bold mb-1">{pathTitle}</h5>
 						<p className="text-muted small mb-0 font-monospace">
 							Credential ID: {credentialId}
 						</p>
@@ -748,7 +870,7 @@ const LearningPathCertificatePage = () => {
 							variant="primary"
 							className="w-100 fw-bold py-2 d-inline-flex align-items-center justify-content-center gap-2"
 							onClick={() => {
-								const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(learningPath.title)}&organizationName=KampusX&issueYear=2026&issueMonth=2&certUrl=${encodeURIComponent(verificationUrl)}&certId=${credentialId}`;
+								const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(pathTitle)}&organizationName=KampusX&issueYear=${issueYear}&issueMonth=${issueMonth}&certUrl=${encodeURIComponent(verificationUrl)}&certId=${credentialId}`;
 								window.open(linkedInUrl, '_blank');
 							}}
 						>
@@ -761,7 +883,7 @@ const LearningPathCertificatePage = () => {
 							className="w-100 py-2"
 							onClick={() => {
 								const text = encodeURIComponent(
-									`Saya bangga telah menyelesaikan spesialisasi "${learningPath.title}" di KampusX dan memperoleh sertifikat resmi! Cek verifikasi: ${verificationUrl}`,
+									`Saya telah menyelesaikan spesialisasi "${pathTitle}" di KampusX dan memperoleh sertifikat resmi! Cek verifikasi: ${verificationUrl}`,
 								);
 								window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank');
 							}}
@@ -771,45 +893,6 @@ const LearningPathCertificatePage = () => {
 					</div>
 				</Modal.Body>
 			</Modal>
-
-			{/* ================================================================= */}
-			{/* FLOATING ACTION SWITCHER DEMO REVIEW                              */}
-			{/* ================================================================= */}
-			<div
-				className="d-print-none"
-				style={{
-					position: 'fixed',
-					bottom: 24,
-					left: 24,
-					zIndex: 1000,
-					background: '#0F172A',
-					color: '#FFF',
-					padding: '12px 16px',
-					borderRadius: '12px',
-					boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.35)',
-				}}
-			>
-				<div className="d-flex align-items-center gap-2 mb-2">
-					<Sliders size={16} />
-					<span className="fw-bold small">Demo Status Switcher</span>
-				</div>
-				<div className="btn-group btn-group-sm" role="group">
-					<button
-						type="button"
-						className={`btn ${!forceUnlocked ? 'btn-danger fw-bold' : 'btn-outline-light'}`}
-						onClick={() => setForceUnlocked(false)}
-					>
-						Status Belum Selesai (Terkunci)
-					</button>
-					<button
-						type="button"
-						className={`btn ${forceUnlocked ? 'btn-success fw-bold' : 'btn-outline-light'}`}
-						onClick={() => setForceUnlocked(true)}
-					>
-						Status 100% Selesai (Terbuka) 🎓
-					</button>
-				</div>
-			</div>
 		</div>
 	);
 };

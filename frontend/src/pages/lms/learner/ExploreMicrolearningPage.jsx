@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { Container, Row, Col, Card, Button, Offcanvas } from 'react-bootstrap';
 import { Filter } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 
 import '@/pages/lms/lms.css';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -22,7 +23,11 @@ const ExploreMicrolearningPage = () => {
 	const handleNavigateItem = useCallback(
 		(item) => {
 			const path = getItemPath(item);
-			if (path) navigate(path);
+			if (path) {
+				navigate(path);
+			} else {
+				toast.error('Tautan materi belum lengkap.');
+			}
 		},
 		[navigate],
 	);

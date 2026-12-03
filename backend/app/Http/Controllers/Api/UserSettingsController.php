@@ -35,7 +35,8 @@ class UserSettingsController extends Controller
             'phone' => 'nullable|string|max:20',
             'university_id' => 'nullable|exists:institutions,id',
             'avatar' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048', // max 2MB
-            'category_ids' => 'nullable|string' // usually sent as JSON string in form-data
+            'category_ids' => 'nullable|string', // usually sent as JSON string in form-data
+            'notification_preferences' => 'nullable', // JSON string in form-data or array
         ]);
 
         // Handle Avatar Upload
@@ -56,6 +57,19 @@ class UserSettingsController extends Controller
         }
         if (isset($validatedData['university_id'])) {
             $user->university_id = $validatedData['university_id'];
+        }
+
+        if ($request->has('notification_preferences')) {
+            $rawPrefs = $request->input('notification_preferences');
+            $prefs = is_string($rawPrefs) ? json_decode($rawPrefs, true) : $rawPrefs;
+            if (is_array($prefs)) {
+                $user->notification_preferences = [
+                    'dailyReminder' => (bool) ($prefs['dailyReminder'] ?? true),
+                    'reminderTime'  => is_string($prefs['reminderTime'] ?? null) ? $prefs['reminderTime'] : '19:30',
+                    'weeklyDigest'  => (bool) ($prefs['weeklyDigest'] ?? true),
+                    'srlNudges'     => (bool) ($prefs['srlNudges'] ?? true),
+                ];
+            }
         }
 
         $user->save();

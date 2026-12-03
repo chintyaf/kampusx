@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import toast from 'react-hot-toast';
 import api from '@/api/axios';
 import { ITEMS_PER_PAGE, matchesSearch, filterItems, sortItems, countByType } from './exploreUtils';
 
@@ -92,6 +93,12 @@ export default function useExplore() {
 			} catch (error) {
 				console.error('Gagal memperbarui bookmark:', error);
 				if (isMountedRef.current) setBookmark(id, wasBookmarked);
+				const status = error?.response?.status;
+				toast.error(
+					status === 401
+						? 'Silakan login terlebih dahulu untuk menyimpan bookmark.'
+						: error?.response?.data?.message || 'Gagal memperbarui bookmark. Silakan coba lagi.',
+				);
 			} finally {
 				pendingBookmarksRef.current.delete(id);
 			}

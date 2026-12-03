@@ -29,6 +29,7 @@ class User extends Authenticatable
         'points',
         'tier',
         'reward_credits',
+        'notification_preferences',
         'university_id' // Just in case they want to update university_id from profile settings
     ];
 
@@ -40,6 +41,7 @@ class User extends Authenticatable
     protected $casts = [
         'password' => 'hashed',
         'is_verified' => 'boolean',
+        'notification_preferences' => 'array',
     ];
 
     protected $appends = [

@@ -19,8 +19,10 @@ const BadgesWidget = ({ data, onViewCertificate }) => {
 	const handleViewCert = (c) => {
 		if (onViewCertificate) {
 			onViewCertificate(c);
+		} else if (c?.learningPathSlug || c?.learningPathId) {
+			navigate(`/learner/learning-paths/${c.learningPathSlug || c.learningPathId}/certificate`);
 		} else {
-			navigate('/learner/learning-paths/lp-1/certificate');
+			navigate('/learner/badges');
 		}
 	};
 
@@ -51,25 +53,35 @@ const BadgesWidget = ({ data, onViewCertificate }) => {
 			</h3> */}
 
 			<div className="ld-creds">
-				{data.credentials.map((c) => {
-					const st = CREDENTIAL_STATUS[c.status];
-					return (
-						<button
-							key={c.id}
-							type="button"
-							className="ld-cred"
-							onClick={() => handleViewCert(c)}
-						>
-							<span className="ld-cred-info">
-								<strong>{c.module}</strong>
-								<small>Skor akhir {c.score}</small>
-							</span>
-							<span className={`ld-chip is-${st.tone}`}>
-								<Icon name={st.icon} size={12} /> {st.label}
-							</span>
-						</button>
-					);
-				})}
+				{data.credentials.length === 0 ? (
+					<div className="text-muted small py-2">
+						Belum ada sertifikat atau kredensial yang diterbitkan.
+					</div>
+				) : (
+					data.credentials.map((c) => {
+						const st = CREDENTIAL_STATUS[c.status] || CREDENTIAL_STATUS.pending;
+						return (
+							<button
+								key={c.id}
+								type="button"
+								className="ld-cred"
+								onClick={() => handleViewCert(c)}
+							>
+								<span className="ld-cred-info">
+									<strong>{c.module}</strong>
+									<small>
+										{c.score !== null && c.score !== undefined
+											? `Skor akhir ${c.score}`
+											: 'Sertifikat Learning Path'}
+									</small>
+								</span>
+								<span className={`ld-chip is-${st.tone}`}>
+									<Icon name={st.icon} size={12} /> {st.label}
+								</span>
+							</button>
+						);
+					})
+				)}
 			</div>
 		</section>
 	);

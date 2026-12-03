@@ -25,11 +25,13 @@ class LearningPath extends Model
         'categories',
         'thumbnail',
         'status',
+        'price',
         'published_at',
     ];
 
     protected $casts = [
         'categories'   => 'array',
+        'price'        => 'integer',
         'published_at' => 'datetime',
         'created_at'   => 'datetime',
         'updated_at'   => 'datetime',

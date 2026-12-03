@@ -84,7 +84,16 @@ export const LessonCard = ({ lesson, to, locked = false }) => {
 // 2. MODULE COMPONENT
 // ============================================================================
 
-const ModuleCard = ({ module, pathId, slug, isAuthenticated = false, isExpanded, onToggle }) => {
+const ModuleCard = ({
+	module,
+	pathId,
+	slug,
+	isAuthenticated = false,
+	isLocked = false,
+	lockReason = '',
+	isExpanded,
+	onToggle,
+}) => {
 	const location = useLocation();
 
 	const lessons = module?.lessons ?? [];
@@ -180,6 +189,15 @@ const ModuleCard = ({ module, pathId, slug, isAuthenticated = false, isExpanded,
 									{module.difficulty_level}
 								</span>
 							)}
+							{isLocked && (
+								<span
+									className="badge bg-secondary-subtle text-secondary border d-inline-flex align-items-center gap-1"
+									style={{ fontSize: '0.65rem' }}
+								>
+									<Lock size={10} />
+									Terkunci
+								</span>
+							)}
 						</div>
 
 						<h5
@@ -235,8 +253,10 @@ const ModuleCard = ({ module, pathId, slug, isAuthenticated = false, isExpanded,
 								<div className="text-muted small">Belum ada lesson.</div>
 							)}
 							{lessons.map((lesson) => {
-								// Guest hanya bisa membuka lesson preview
-								const locked = !isAuthenticated && !lesson.is_preview;
+								// Guest hanya bisa membuka lesson preview; modul terkunci hanya preview yang bisa dibuka
+								const locked = isLocked
+									? !lesson.is_preview
+									: !isAuthenticated && !lesson.is_preview;
 								return (
 									<LessonCard
 										key={lesson.id}
@@ -251,12 +271,7 @@ const ModuleCard = ({ module, pathId, slug, isAuthenticated = false, isExpanded,
 						{/* Action */}
 						{nextLesson && (
 							<div className="d-flex justify-content-end pt-1">
-								{isAuthenticated ? (
-									<Link to={lessonPath(nextLesson)} className={actionClassName}>
-										<span>{actionLabel}</span>
-										<ArrowRight size={14} className="lms-btn-icon" />
-									</Link>
-								) : (
+								{!isAuthenticated ? (
 									<Link
 										to="/login"
 										state={{ from: location }}
@@ -264,6 +279,19 @@ const ModuleCard = ({ module, pathId, slug, isAuthenticated = false, isExpanded,
 									>
 										<LogIn size={14} />
 										<span>Login untuk Mulai</span>
+									</Link>
+								) : isLocked ? (
+									<span
+										className="badge bg-light text-muted border px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2"
+										style={{ fontSize: '0.8rem' }}
+									>
+										<Lock size={14} />
+										<span>{lockReason || 'Modul terkunci'}</span>
+									</span>
+								) : (
+									<Link to={lessonPath(nextLesson)} className={actionClassName}>
+										<span>{actionLabel}</span>
+										<ArrowRight size={14} className="lms-btn-icon" />
 									</Link>
 								)}
 							</div>

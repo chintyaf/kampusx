@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { quizApi } from './quizApi';
+import { getModuleLessons } from '../lesson/lessonViewerService';
 
 export const LOW_TIME_SECONDS = 120;
 
@@ -33,13 +34,31 @@ export const useQuizSession = () => {
 	const deadline = useRef(null);
 	const busy = useRef(false);
 
-	// Mulai / lanjutkan attempt
+	// Cek kelengkapan lesson lalu mulai / lanjutkan attempt
 	useEffect(() => {
 		let cancelled = false;
-		quizApi
-			.start(moduleId)
-			.then(({ quiz, attempt }) => {
+
+		const initQuiz = async () => {
+			try {
+				const moduleData = await getModuleLessons(moduleId);
 				if (cancelled) return;
+
+				const lessons = moduleData?.lessons || [];
+				const completedSet = new Set(moduleData?.completed_lesson_ids || []);
+				const allDone =
+					lessons.length > 0 && lessons.every((l) => completedSet.has(l.id));
+
+				if (lessons.length > 0 && !allDone) {
+					setError(
+						'Selesaikan seluruh lesson pada modul ini terlebih dahulu sebelum memulai kuis.',
+					);
+					setLoading(false);
+					return;
+				}
+
+				const { quiz, attempt } = await quizApi.start(moduleId);
+				if (cancelled) return;
+
 				setQuiz(quiz);
 				setAttemptId(attempt.id);
 				setAnswers(attempt.answers ?? {});
@@ -48,9 +67,14 @@ export const useQuizSession = () => {
 					attempt.remaining_seconds == null
 						? null
 						: Date.now() + attempt.remaining_seconds * 1000;
-			})
-			.catch((err) => !cancelled && setError(errorMessage(err)))
-			.finally(() => !cancelled && setLoading(false));
+			} catch (err) {
+				if (!cancelled) setError(errorMessage(err));
+			} finally {
+				if (!cancelled) setLoading(false);
+			}
+		};
+
+		initQuiz();
 		return () => {
 			cancelled = true;
 		};
@@ -123,7 +147,10 @@ export const useQuizSession = () => {
 	// Peringatan sebelum menutup tab saat kuis berjalan
 	useEffect(() => {
 		if (!attemptId || submitting) return;
-		const warn = (e) => e.preventDefault();
+		const warn = (e) => {
+			e.preventDefault();
+			e.returnValue = '';
+		};
 		window.addEventListener('beforeunload', warn);
 		return () => window.removeEventListener('beforeunload', warn);
 	}, [attemptId, submitting]);

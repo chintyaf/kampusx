@@ -7,6 +7,8 @@ use App\Models\Enrollment;
 use App\Models\LearningCompletion;
 use App\Models\LearningPath;
 use App\Models\Lesson;
+use App\Models\LmsBookmark;
+use App\Models\LmsOrder;
 use App\Models\LmsUserBadge;
 use App\Models\LmsUserCertificate;
 use App\Models\UserBadge;
@@ -45,6 +47,18 @@ class LearnerLearningPathController extends Controller
             ->where('learning_path_id', $path->id)
             ->first();
 
+        $isBookmarked = LmsBookmark::where('user_id', $userId)
+            ->where('bookmarkable_type', 'learning_path')
+            ->where('bookmarkable_id', $path->id)
+            ->exists();
+
+        $pendingOrder = LmsOrder::where('user_id', $userId)
+            ->where('learning_path_id', $path->id)
+            ->where('status', 'pending')
+            ->where(fn ($q) => $q->whereNull('expired_at')->orWhere('expired_at', '>', now()))
+            ->latest('id')
+            ->first(['order_id', 'amount', 'checkout_url', 'expired_at']);
+
         return response()->json([
             'success' => true,
             'message' => 'Learning path retrieved successfully.',
@@ -56,10 +70,13 @@ class LearnerLearningPathController extends Controller
                 'category'      => $path->category,
                 'categories'    => $path->categories ?? [],
                 'thumbnail_url' => $path->thumbnail_url,
+                'price'         => (int) ($path->price ?? 0),
                 'published_at'  => $path->published_at?->toISOString(),
                 'event_id'      => $path->event_id,
                 'event'         => $path->event,
                 'is_completed'  => $isCompleted,
+                'is_bookmarked' => $isBookmarked,
+                'pending_order' => $pendingOrder,
                 'enrollment'    => $enrollment ? [
                     'status'           => $enrollment->status,
                     'enrolled_at'      => $enrollment->enrolled_at,
@@ -265,12 +282,15 @@ class LearnerLearningPathController extends Controller
                 'is_completed'     => (bool) $pathCompletion,
                 'badges'           => $badges,
                 'certificate'      => $cert ? [
-                    'id'                 => $cert->id,
-                    'certificate_number' => $cert->certificate_number,
-                    'title'              => $cert->title,
-                    'status'             => $cert->status,
-                    'issued_at'          => $cert->issued_at?->toISOString(),
-                    'file_path'          => $cert->file_path,
+                    'id'                     => $cert->id,
+                    'certificate_number'     => $cert->certificate_number,
+                    'title'                  => $cert->title,
+                    'description'            => $cert->description,
+                    'status'                 => $cert->status,
+                    'issued_at'              => $cert->issued_at?->toISOString(),
+                    'file_path'              => $cert->file_path,
+                    'external_credential_id' => $cert->external_credential_id,
+                    'external_response'      => $cert->external_response,
                 ] : null,
             ],
         ]);
