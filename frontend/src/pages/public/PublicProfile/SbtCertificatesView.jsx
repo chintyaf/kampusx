@@ -14,8 +14,8 @@ import {
   Layers,
   Sparkles
 } from 'lucide-react';
-import LogoIcon from '@/assets/images/logo/icon.svg';
-import LogoLightKampusX from '@/assets/images/logo/Logo_Light_KampuX.svg';
+import LogoIcon from '/icon.svg';
+import LogoLightKampusX from '../../../assets/images/logo/Logo_Light_KampuX.svg';
 
 const SbtCertificatesView = ({
   sbtCertificates = [],

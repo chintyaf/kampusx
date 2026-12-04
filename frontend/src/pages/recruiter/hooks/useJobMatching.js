@@ -17,32 +17,27 @@ export const useJobMatching = () => {
   const [matching, setMatching] = useState(false);
   const [matchRankings, setMatchRankings] = useState(null);
   const [matchError, setMatchError] = useState(null);
+  const [matchRetryNonce, setMatchRetryNonce] = useState(0);
 
   const jobTitleRef = useRef(jobTitle);
   jobTitleRef.current = jobTitle;
 
+  const fetchPublicSkills = useCallback(async () => {
+    setLoadingSkills(true);
+    setSkillsError(null);
+    const res = await recruiterApi.getPublicSkills();
+    if (res.success) {
+      setAvailableSkills(res.data);
+    } else {
+      setSkillsError(res.message || 'Gagal memuat daftar skill.');
+    }
+    setLoadingSkills(false);
+  }, []);
+
   // Load skills from /public/skills
   useEffect(() => {
-    let active = true;
-    const fetchSkills = async () => {
-      setLoadingSkills(true);
-      setSkillsError(null);
-      const res = await recruiterApi.getPublicSkills();
-      if (!active) return;
-
-      if (res.success) {
-        setAvailableSkills(res.data);
-      } else {
-        setSkillsError(res.message || 'Gagal memuat daftar skill.');
-      }
-      setLoadingSkills(false);
-    };
-
-    fetchSkills();
-    return () => {
-      active = false;
-    };
-  }, []);
+    fetchPublicSkills();
+  }, [fetchPublicSkills]);
 
   // Auto-update Job Matching results whenever requiredSkills changes
   useEffect(() => {
@@ -55,9 +50,13 @@ export const useJobMatching = () => {
     }
 
     let cancelled = false;
+    // Kosongkan hasil lama agar skor kriteria sebelumnya tidak pernah tampil sementara/saat error
+    setMatchRankings(null);
+    setIsMatchingActive(true);
+    setMatching(true);
+    setMatchError(null);
+
     const timer = setTimeout(async () => {
-      setMatching(true);
-      setMatchError(null);
       try {
         const res = await recruiterApi.runSkillMatch({
           job_title: jobTitleRef.current.trim() || 'Posisi Kualifikasi',
@@ -69,10 +68,12 @@ export const useJobMatching = () => {
           setMatchRankings(res.data.candidates);
           setIsMatchingActive(true);
         } else {
+          setMatchRankings(null);
           setMatchError(res.message || 'Gagal menghitung kecocokan kandidat.');
         }
       } catch (err) {
         if (!cancelled) {
+          setMatchRankings(null);
           setMatchError('Terjadi kesalahan saat menghubungi API Job Matching.');
         }
       } finally {
@@ -86,7 +87,11 @@ export const useJobMatching = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [requiredSkills]);
+  }, [requiredSkills, matchRetryNonce]);
+
+  const retryMatch = useCallback(() => {
+    setMatchRetryNonce((n) => n + 1);
+  }, []);
 
   const toggleSkill = useCallback((skill) => {
     if (!skill?.id) return;
@@ -131,6 +136,7 @@ export const useJobMatching = () => {
     matching,
     matchRankings,
     matchError,
+    retryMatch,
     resetMatch,
     setMatchRankings,
     setRequiredSkills,

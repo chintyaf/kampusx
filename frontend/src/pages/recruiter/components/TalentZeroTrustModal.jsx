@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal, Button, Badge, Spinner } from 'react-bootstrap';
 import { CheckCircle2, ExternalLink, ShieldCheck, AlertCircle } from 'lucide-react';
 import LogoKampusX from '@/assets/images/logo/Logo_KampusX.svg';
-import LogoKampusXNoText from '@/assets/images/logo/Logo_KampusX_NoText.svg';
+import LogoKampusXNoText from '/Logo_KampusX_NoText.svg';
 import recruiterApi from '../services/recruiterApi';
 
 /**
@@ -25,10 +25,14 @@ const TalentZeroTrustModal = ({ show, onHide, candidate, certificate }) => {
           .then((res) => {
             if (res.success && res.data) {
               setVerificationData(res.data);
+            } else {
+              setVerificationData(null);
+              setError(res.message || 'Kredensial tidak terverifikasi atau belum diterbitkan on-chain.');
             }
           })
           .catch((err) => {
             console.warn('Gagal memuat verifikasi on-chain:', err);
+            setVerificationData(null);
             setError('Bukti on-chain saat ini belum tersinkronisasi.');
           })
           .finally(() => setLoading(false));
@@ -47,7 +51,8 @@ const TalentZeroTrustModal = ({ show, onHide, candidate, certificate }) => {
   const contractAddress = certificate?.contract_address || verificationData?.contract_address || 'Smart Contract ERC-5192 (KampusX)';
   const txHash = certificate?.transaction_hash || verificationData?.transaction_hash || null;
   const block = certificate?.block_number || verificationData?.block_number || null;
-  const isMinted = Boolean(certificate?.minted_at_formatted || verificationData?.minted_at);
+  const isVerified = !error && Boolean(verificationData || certificate?.minted_at_formatted);
+  const isMinted = !error && Boolean(verificationData?.minted_at || verificationData?.minted_at_formatted || certificate?.minted_at_formatted);
 
   const handleOpenExplorer = () => {
     if (txHash) {
@@ -78,9 +83,11 @@ const TalentZeroTrustModal = ({ show, onHide, candidate, certificate }) => {
           </Badge>
         </div>
 
-        <div className="modal-trust-icon">
+        <div className={`modal-trust-icon ${error ? 'bg-danger-subtle text-danger' : ''}`}>
           {loading ? (
             <Spinner animation="border" variant="success" size="sm" />
+          ) : error ? (
+            <AlertCircle size={32} />
           ) : (
             <CheckCircle2 size={32} />
           )}
@@ -88,9 +95,19 @@ const TalentZeroTrustModal = ({ show, onHide, candidate, certificate }) => {
 
         <h5 className="fw-bold text-dark mb-1">Verifikasi Kredensial Soulbound Token</h5>
         <div className="d-flex align-items-center justify-content-center gap-2 mb-3">
-          <Badge bg="success" className="px-2.5 py-1 rounded-pill">
-            {isMinted ? 'Terverifikasi On-Chain' : 'Tervalidasi Sistem'}
-          </Badge>
+          {loading ? (
+            <Badge bg="secondary" className="px-2.5 py-1 rounded-pill">
+              Memeriksa Status...
+            </Badge>
+          ) : error ? (
+            <Badge bg="danger" className="px-2.5 py-1 rounded-pill">
+              Tidak Terverifikasi / Dicabut
+            </Badge>
+          ) : (
+            <Badge bg="success" className="px-2.5 py-1 rounded-pill">
+              {isMinted ? 'Terverifikasi On-Chain' : (isVerified ? 'Tervalidasi Sistem' : 'Belum Terverifikasi')}
+            </Badge>
+          )}
           <Badge bg="primary-subtle" className="text-primary border border-primary-subtle px-2.5 py-1 rounded-pill">
             Standar ERC-5192
           </Badge>

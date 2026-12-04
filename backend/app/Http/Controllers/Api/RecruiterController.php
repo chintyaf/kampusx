@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use App\Models\User;
 use App\Models\SoulboundToken;
 use App\Services\Blockchain\SoulboundTokenService;
@@ -40,8 +41,6 @@ class RecruiterController extends Controller
                 'stats' => [
                     'total_candidates'           => $totalCandidates,
                     'total_verified_credentials' => $totalVerifiedSbt,
-                    'active_industry_partners'   => 18,
-                    'match_rate_average'         => '89.4%',
                 ],
                 'recent_candidates' => $recentCandidates,
             ]
@@ -99,11 +98,14 @@ class RecruiterController extends Controller
      * GET /api/recruiter/candidates/{id}
      * Profil lengkap kandidat mahasiswa dan portofolio kredensial Soulbound Token (Read-only)
      */
-    public function show(int $id)
+    public function show(Request $request, int $id)
     {
         $candidate = User::where('role', 'participant')
             ->with(['university', 'soulboundTokens', 'tickets'])
             ->findOrFail($id);
+
+        $authUser = $request->user();
+        $canViewPrivateContact = $authUser && ($authUser->id === $candidate->id || $authUser->role === 'admin');
 
         $skills = $this->getCandidateSkills($candidate);
 
@@ -118,8 +120,9 @@ class RecruiterController extends Controller
             'data'    => [
                 'id'               => $candidate->id,
                 'name'             => $candidate->name,
-                'email'            => $candidate->email,
-                'phone'            => $candidate->phone ?: '0812' . rand(10000000, 99999999),
+                'email'            => $canViewPrivateContact ? $candidate->email : null,
+                'phone'            => $canViewPrivateContact ? $candidate->phone : null,
+                'contact_visible'  => $canViewPrivateContact,
                 'campus'           => $candidate->university ? $candidate->university->name : 'Universitas Indonesia',
                 'major'            => 'Teknik Informatika & Sistem Informasi',
                 'points'           => (int) $candidate->points,
@@ -222,7 +225,6 @@ class RecruiterController extends Controller
         return [
             'candidate_id'        => $user->id,
             'name'                => $user->name,
-            'email'               => $user->email,
             'tier'                => $user->tier ?? $user->calculateTier(),
             'match_score_pct'     => $matchScorePct,
             'matched_skills'      => $matched,
@@ -242,7 +244,6 @@ class RecruiterController extends Controller
         return [
             'id'                 => $user->id,
             'name'               => $user->name,
-            'email'              => $user->email,
             'campus'             => $user->university ? $user->university->name : 'Universitas Indonesia',
             'tier'               => $user->tier ?? $user->calculateTier(),
             'points'             => (int) $user->points,
@@ -254,7 +255,27 @@ class RecruiterController extends Controller
 
     protected function getCandidateSkills(User $user): array
     {
-        // Skill profile terintegrasi dengan kredensial SBT dan nama mahasiswa
+        if (Schema::hasTable('user_skill_scores')) {
+            $realScores = $user->userSkillScores()
+                ->with('skill')
+                ->where('score', '>', 0)
+                ->orderByDesc('score')
+                ->get();
+
+            if ($realScores->isNotEmpty()) {
+                $skills = [];
+                foreach ($realScores as $scoreRow) {
+                    if ($scoreRow->skill && $scoreRow->skill->name) {
+                        $skills[$scoreRow->skill->name] = (float) $scoreRow->score;
+                    }
+                }
+                if (!empty($skills)) {
+                    return $skills;
+                }
+            }
+        }
+
+        // Fallback skill profile apabila user_skill_scores belum terisi
         $baseSkills = [
             'Laravel'          => 4.8,
             'React'            => 4.7,

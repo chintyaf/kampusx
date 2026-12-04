@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Home } from 'lucide-react';
-import KampusXLogo from '@/assets/images/logo/Logo_KampusX.svg'; // Sesuaikan path ini dengan struktur folder Anda
+import KampusXLogo from '../assets/images/logo/Logo_KampusX.svg'; // Sesuaikan path ini dengan struktur folder Anda
 
 const NotFound = () => {
 	const navigate = useNavigate();

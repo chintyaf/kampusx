@@ -82,24 +82,33 @@ class SoulboundTokenController extends Controller
      */
     public function verify(Request $request, string $identifier)
     {
-        $token = $this->sbtService->verifyCredential($identifier);
+        $result = $this->sbtService->verifyCredential($identifier);
+        $verificationStatus = $result['verification_status'] ?? 'NOT_FOUND';
 
-        if (!$token) {
+        if (!($result['is_valid'] ?? false)) {
+            $httpStatus = ($verificationStatus === 'NOT_FOUND') ? 404 : 200;
+
             return response()->json([
-                'success' => false,
-                'status' => 'not_found',
-                'message' => 'Kredensial Soulbound Token dengan identifier tersebut tidak ditemukan di Polygon Ledger.'
-            ], 404);
+                'success'             => false,
+                'status'              => strtolower($verificationStatus),
+                'verification_status' => $verificationStatus,
+                'message'             => $result['message'] ?? 'Kredensial Soulbound Token tidak valid atau belum terverifikasi.',
+                'data'                => $result['details'] ?? null,
+            ], $httpStatus);
         }
 
+        $details = $result['details'] ?? [];
+        $txHash = $details['tx_hash'] ?? null;
+
         return response()->json([
-            'success' => true,
-            'status' => 'verified_onchain',
-            'message' => 'Kredensial terverifikasi sah secara kriptografis di jaringan Polygon POS!',
-            'data' => array_merge($token, [
-                'network' => SoulboundTokenService::NETWORK_NAME,
-                'explorerUrl' => url('/blockchain/explorer/tx/' . $token['txHash']),
-                'polygonscanExternal' => 'https://amoy.polygonscan.com/tx/' . $token['txHash']
+            'success'             => true,
+            'status'              => 'verified_onchain',
+            'verification_status' => 'VERIFIED',
+            'message'             => $result['message'],
+            'data'                => array_merge($details, [
+                'network'             => SoulboundTokenService::NETWORK_NAME,
+                'explorerUrl'         => $txHash ? url('/blockchain/explorer/tx/' . $txHash) : null,
+                'polygonscanExternal' => $txHash ? ('https://amoy.polygonscan.com/tx/' . $txHash) : null,
             ])
         ], 200);
     }
@@ -187,13 +196,25 @@ class SoulboundTokenController extends Controller
             ->first();
 
         if ($sbt) {
-            $studentName = $sbt->user ? $sbt->user->name : ($sbt->wallet_address ?: 'Ahmad Fauzi');
-            $timestampFormatted = $sbt->minted_at ? $sbt->minted_at->format('M-d-Y') : 'Oct-28-2026';
+            $studentName = $sbt->user ? $sbt->user->name : ($sbt->wallet_address ?: 'Mahasiswa KampusX');
+            $timestampFormatted = $sbt->minted_at ? $sbt->minted_at->format('M-d-Y') : null;
+
+            $isRevoked = (bool) $sbt->is_revoked;
+            $isMinted = ($sbt->minting_status === 'MINTED');
+            $isValid = !$isRevoked && $isMinted;
+            $verificationStatus = $isRevoked ? 'REVOKED' : ($isMinted ? 'VERIFIED' : 'INVALID');
+            $statusSlug = $isRevoked ? 'revoked' : ($isMinted ? 'verified_onchain' : 'pending_or_invalid');
+            $message = $isRevoked
+                ? 'Kredensial ini telah dicabut (REVOKED) oleh penerbit resmi.'
+                : ($isMinted
+                    ? 'Detail sertifikat Soulbound Token terverifikasi dari database.'
+                    : 'Kredensial belum berstatus MINTED on-chain.');
 
             return response()->json([
-                'success' => true,
-                'status' => 'verified_onchain',
-                'message' => 'Detail sertifikat Soulbound Token berhasil diambil langsung dari database.',
+                'success'             => $isValid,
+                'status'              => $statusSlug,
+                'verification_status' => $verificationStatus,
+                'message'             => $message,
                 'data' => [
                     'student_name' => $studentName,
                     'event_title' => $sbt->title,
@@ -201,7 +222,7 @@ class SoulboundTokenController extends Controller
                     'tx_hash' => $sbt->tx_hash,
                     'contract_address' => $sbt->contract_address,
                     'timestamp' => $timestampFormatted,
-                    'timestamp_date' => $sbt->minted_at ? $sbt->minted_at->format('d M Y, H:i') . ' WIB' : '28 Oct 2026, 14:30 WIB',
+                    'timestamp_date' => $sbt->minted_at ? $sbt->minted_at->format('d M Y, H:i') . ' WIB' : null,
                     'token_id' => $sbt->token_id,
                     'ticket_code' => $sbt->ticket_code,
                     'wallet_address' => $sbt->wallet_address,
@@ -210,9 +231,11 @@ class SoulboundTokenController extends Controller
                     'cognitive_score' => $sbt->cognitive_score,
                     'skill_category' => $sbt->skill_category,
                     'status' => $sbt->status,
-                    'polygonscan_url' => 'https://amoy.polygonscan.com/tx/' . $sbt->tx_hash,
+                    'is_revoked' => $isRevoked,
+                    'minting_status' => $sbt->minting_status,
+                    'polygonscan_url' => $sbt->tx_hash ? ('https://amoy.polygonscan.com/tx/' . $sbt->tx_hash) : null,
                     'attendee_name' => $studentName,
-                    'event_date' => $sbt->minted_at ? $sbt->minted_at->format('d F Y') : '28 September 2026',
+                    'event_date' => $sbt->minted_at ? $sbt->minted_at->format('d F Y') : null,
                     'certificate_number' => $sbt->ticket_code,
                     'ticket' => [
                         'ticket_code' => $sbt->ticket_code,
@@ -221,47 +244,21 @@ class SoulboundTokenController extends Controller
                     'event' => [
                         'title' => $sbt->title,
                         'organizer_name' => $sbt->issuer,
-                        'start_date' => $sbt->minted_at ? $sbt->minted_at->format('Y-m-d') : '2026-09-28',
+                        'start_date' => $sbt->minted_at ? $sbt->minted_at->format('Y-m-d') : null,
                     ],
                     'user' => $sbt->user ? [
                         'id' => $sbt->user->id,
                         'name' => $sbt->user->name,
-                        'email' => $sbt->user->email
                     ] : null
                 ]
             ], 200);
         }
 
-        // 2. Fallback ke service jika belum tersimpan di MySQL
-        $fallback = $this->sbtService->verifyCredential($verification_id);
-        if ($fallback) {
-            return response()->json([
-                'success' => true,
-                'status' => 'verified_onchain',
-                'message' => 'Detail sertifikat berhasil diverifikasi on-chain di Polygon Amoy.',
-                'data' => [
-                    'student_name' => $fallback['studentName'] ?? 'Ahmad Fauzi',
-                    'event_title' => $fallback['title'] ?? 'National AI & Deep Learning Specialist Summit 2026',
-                    'issuer' => $fallback['issuer'] ?? 'KampusX Verified Authority & GDSC Indonesia',
-                    'tx_hash' => $fallback['txHash'] ?? '0x4c1413dd81bfd856bdc0fd8cdc174c757e55a3c2d9cd9cfda88c61adae3f272d',
-                    'contract_address' => $fallback['contractAddress'] ?? '0xc0eA36D5bbd3056682Fd8a9EBB06015Eb00bCaA5',
-                    'timestamp' => 'Oct-28-2026',
-                    'timestamp_date' => $fallback['mintedDate'] ?? '28 Oct 2026, 14:30 WIB',
-                    'token_id' => $fallback['tokenId'] ?? '#SBT-2026-0041',
-                    'ticket_code' => $fallback['ticketCode'] ?? $verification_id,
-                    'wallet_address' => $fallback['studentWallet'] ?? '0x3a4b98F12c09Ad6E9b7E185c899d214C718b89Fc',
-                    'block_number' => $fallback['blockNumber'] ?? '51351780',
-                    'standard' => $fallback['standard'] ?? 'ERC-5192 (Soulbound / Non-Transferable)',
-                    'status' => 'active',
-                    'polygonscan_url' => 'https://amoy.polygonscan.com/tx/' . ($fallback['txHash'] ?? '0x4c1413dd81bfd856bdc0fd8cdc174c757e55a3c2d9cd9cfda88c61adae3f272d')
-                ]
-            ], 200);
-        }
-
         return response()->json([
-            'success' => false,
-            'status' => 'not_found',
-            'message' => 'Sertifikat kredensial dengan kode ' . $verification_id . ' tidak ditemukan.'
+            'success'             => false,
+            'status'              => 'not_found',
+            'verification_status' => 'NOT_FOUND',
+            'message'             => 'Sertifikat kredensial dengan kode ' . $verification_id . ' tidak ditemukan.'
         ], 404);
     }
 }

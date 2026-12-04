@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, Button } from 'react-bootstrap';
 import { CheckCircle2, ExternalLink, ShieldCheck, FileText } from 'lucide-react';
 import LogoKampusX from '@/assets/images/logo/Logo_KampusX.svg';
-import LogoKampusXNoText from '@/assets/images/logo/Logo_KampusX_NoText.svg';
+import LogoKampusXNoText from '/Logo_KampusX_NoText.svg';
 
 const ZeroTrustModal = ({ show, onHide, sbtData, studentName, onOpenFileModal }) => {
   if (!sbtData) return null;

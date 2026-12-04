@@ -129,7 +129,7 @@ const BadgesWidget = ({ data = mockBadgesAndCredentials }) => {
                 size="sm"
                 className="border p-1.5 rounded-circle flex-shrink-0 text-secondary"
                 title="View Certificate"
-                onClick={() => navigate('/certificates')}
+                onClick={() => navigate('/my-portfolio')}
               >
                 <ExternalLink size={13} />
               </Button>
@@ -143,7 +143,7 @@ const BadgesWidget = ({ data = mockBadgesAndCredentials }) => {
           size="sm"
           className="w-100 d-inline-flex align-items-center justify-content-center gap-1 fw-semibold rounded-3 py-1.5"
           style={{ borderColor: 'var(--primary-purple)', color: 'var(--primary-purple)', fontSize: '0.8rem' }}
-          onClick={() => navigate('/certificates')}
+          onClick={() => navigate('/my-portfolio')}
         >
           <Award size={14} />
           <span>My Certificate Vault</span>

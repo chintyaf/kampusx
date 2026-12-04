@@ -162,7 +162,7 @@ const JobMatchingPanel = ({
   );
 
   return (
-    <div className="clean-card p-3 mb-3">
+    <div id="job-matching-panel" className="clean-card p-3 mb-3">
       {/* Header Sidebar */}
       <div className="d-flex align-items-center justify-content-between mb-2">
         <span

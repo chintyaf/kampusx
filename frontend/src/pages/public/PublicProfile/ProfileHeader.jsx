@@ -19,8 +19,8 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import LogoKampusXNoText from '@/assets/images/logo/Logo_KampusX_NoText.svg';
-import LogoIcon from '@/assets/images/logo/icon.svg';
+import LogoKampusXNoText from '/Logo_KampusX_NoText.svg';
+import LogoIcon from '/icon.svg';
 import userPlaceholder from '@/assets/images/user-placeholder.avif';
 import api from '../../../api/axios';
 

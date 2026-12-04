@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 // Components & Layouts
@@ -80,7 +80,7 @@ import CertificateDetailPage from '../pages/test-chin/CertificateDetailPage';
 import NotFound from '../pages/NotFoundPage';
 
 const AppRoutes = () => {
-	const { isAuthenticated, loading } = useAuth();
+	const { isAuthenticated, user, loading } = useAuth();
 	const location = useLocation();
 
 	// Membersihkan orphaned Bootstrap modal backdrop saat pindah halaman
@@ -104,8 +104,14 @@ const AppRoutes = () => {
 				{/* 2. VISITOR & TESTING GROUP (Menggunakan VisitorLayout) */}
 				<Route element={<VisitorLayout />}>
 					<Route path="/certificate/:ticketCode" element={<CertificatePublicView />} />
-					{/* Kondisi Halaman Utama ('/') berdasarkan status Auth */}
-					{!isAuthenticated ? <Route path="/" element={<LandingPage />} /> : <Route path="/" element={<MemberDashboard />} />}
+					{/* Kondisi Halaman Utama ('/') berdasarkan status Auth & Role */}
+					{!isAuthenticated ? (
+						<Route path="/" element={<LandingPage />} />
+					) : user?.role === 'recruiter' ? (
+						<Route path="/" element={<Navigate to="/recruiter/candidates" replace />} />
+					) : (
+						<Route path="/" element={<MemberDashboard />} />
+					)}
 
 					{/* Mapping Public Routes (Kecuali Root '/') */}
 					{visitorRoutes.map((route, index) => {
@@ -130,20 +136,25 @@ const AppRoutes = () => {
 					<Route path="/badges" element={<BadgeCollectionPage />} />
 					<Route path="/reward-catalog" element={<RewardCatalogPage />} />
 					<Route path="/rewards" element={<RewardCatalogPage />} />
-					<Route path="/my-portfolio" element={<MyPortfolioPage />} />
+					<Route path="/certificates" element={<Navigate to="/my-portfolio" replace />} />
 					<Route path="/events/:id/select-seat" element={<SeatSelectionPage />} />
 					<Route path="/event/:id/select-seat" element={<SeatSelectionPage />} />
 					<Route path="/select-seat" element={<SeatSelectionPage />} />
-					<Route path="/recruiter/dashboard" element={<RecruiterDashboardPage />} />
-					<Route path="/recruiter/candidates" element={<RecruiterDashboardPage />} />
-					<Route path="/recruiter/candidate/:id" element={<RecruiterDashboardPage />} />
-					<Route path="/recruiter" element={<RecruiterDashboardPage />} />
 					<Route path="/admin/credential-management" element={<CredentialManagementPage />} />
 					<Route path="/admin/credentials" element={<CredentialManagementPage />} />
 					<Route path="/admin/integration-logs" element={<IntegrationLogsPage />} />
 
+					{/* PROTECTED RECRUITER ROUTES (Hanya Recruiter & Admin) */}
+					<Route element={<ProtectedRoute allowedRole={['recruiter', 'admin']} />}>
+						<Route path="/recruiter" element={<Navigate to="/recruiter/candidates" replace />} />
+						<Route path="/recruiter/dashboard" element={<RecruiterDashboardPage />} />
+						<Route path="/recruiter/candidates" element={<RecruiterDashboardPage />} />
+						<Route path="/recruiter/candidate/:id" element={<RecruiterDashboardPage />} />
+					</Route>
+
 					{/* PROTECTED MEMBER PAGES (Di dalam VisitorLayout/Navbar) */}
 					<Route element={<ProtectedRoute />}>
+						<Route path="/my-portfolio" element={<MyPortfolioPage />} />
 						<Route path="/bookmarks" element={<BookmarkPage />} />
 						<Route path="/settings" element={<ProfileSettings />} />
 						<Route path="/checkout/:id" element={<Checkout />} />
@@ -161,7 +172,6 @@ const AppRoutes = () => {
 				<Route element={<ProtectedRoute />}>
 					<Route element={<MemberLayout />}>
 						<Route path="/my-tickets" element={<MyTickets />} />
-						<Route path="/certificates" element={<MyPortfolioPage />} />
 						<Route path="/apply-organizer" element={<ApplyOrganizerPage />} />
 					</Route>
 				</Route>

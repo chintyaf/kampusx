@@ -540,9 +540,11 @@ const UserProfile = () => {
       try {
         const mockFallback = getDynamicMockProfile(id);
 
-        // Fetch dari recruiter API (punya real skills, real SBTs, bio) dan public profile API secara paralel
+        const canFetchRecruiterCandidate = user?.role === 'recruiter' || user?.role === 'admin';
+
+        // Fetch dari recruiter API hanya jika terautentikasi sebagai recruiter/admin, dan public profile API secara paralel
         const [candidateRes, profileRes] = await Promise.all([
-          api.get(`/recruiter/candidates/${id}`).catch(() => null),
+          canFetchRecruiterCandidate ? api.get(`/recruiter/candidates/${id}`).catch(() => null) : Promise.resolve(null),
           api.get(`/profile/${id}`).catch(() => null),
         ]);
 
@@ -565,13 +567,16 @@ const UserProfile = () => {
         if (candidateRes && candidateRes.data?.success && candidateRes.data?.data) {
           const cand = candidateRes.data.data;
 
-          // Format skills dictionary { "Laravel": 4.8 } menjadi array [{ name, level }]
+          // Format skills dictionary { "Laravel": 4.8 } atau skala 0..1 { "Python": 0.76 } menjadi array [{ name, level }]
           let formattedSkills = merged.skills;
           if (cand.skills && typeof cand.skills === 'object' && !Array.isArray(cand.skills)) {
-            formattedSkills = Object.entries(cand.skills).map(([sName, sScore]) => ({
-              name: sName,
-              level: Math.min(100, Math.round(((parseFloat(sScore) || 3) / 5) * 100))
-            }));
+            formattedSkills = Object.entries(cand.skills).map(([sName, sScore]) => {
+              const numeric = parseFloat(sScore) || 0;
+              const level = numeric <= 1
+                ? Math.min(100, Math.round(numeric * 100))
+                : Math.min(100, Math.round((numeric / 5) * 100));
+              return { name: sName, level };
+            });
           }
 
           // Format real SBT certificates
@@ -612,7 +617,7 @@ const UserProfile = () => {
         setIsLoading(false);
       }
     })();
-  }, [id]);
+  }, [id, user?.role]);
 
   const handleOpenVerifyModal = (sbt) => {
     if (sbt) {
@@ -806,9 +811,13 @@ const UserProfile = () => {
                         style={{ fontSize: '12px' }}
                       >
                         <CheckCircle2 size={12} />
-                        <span>{m.skill || m}</span>
-                        {m.proficiency && (
-                          <span className="opacity-75">({m.proficiency}/5.0)</span>
+                        <span>{m.skill || m.name || m}</span>
+                        {m.proficiency !== undefined && m.proficiency !== null && (
+                          <span className="opacity-75">
+                            ({Number(m.proficiency) <= 1
+                              ? `${Math.round(Number(m.proficiency) * 100)}%`
+                              : `${m.proficiency}/5.0`})
+                          </span>
                         )}
                       </Badge>
                     ))}

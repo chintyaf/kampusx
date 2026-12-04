@@ -17,6 +17,7 @@ import {
 	Trophy,
 	Gift,
 	Users,
+	Sparkles,
 } from 'lucide-react';
 
 // Komponen kustom untuk Trigger/Tombol Dropdown
@@ -71,8 +72,27 @@ const ProfileDropdown = () => {
 
 	const displayName = user.name || user.email?.split('@')[0] || 'User';
 	const role = user.role || 'user';
+	const isRecruiter = role === 'recruiter';
 
 	const menuItems = [
+		{
+			icon: Users,
+			label: 'Direktori Talenta',
+			to: '/recruiter/candidates',
+			iconBg: '#faf5ff',
+			iconBorder: '#e9d5ff',
+			iconColor: '#7e22ce',
+			show: isRecruiter || role === 'admin',
+		},
+		{
+			icon: Sparkles,
+			label: 'Job Matching',
+			to: '/recruiter/dashboard?mode=matching',
+			iconBg: '#f0f9ff',
+			iconBorder: '#bae6fd',
+			iconColor: '#0284c7',
+			show: isRecruiter,
+		},
 		{
 			icon: Settings,
 			label: 'Pengaturan Akun',
@@ -89,7 +109,7 @@ const ProfileDropdown = () => {
 			iconBg: '#f1f5f9',
 			iconBorder: '#cbd5e1',
 			iconColor: '#64748b',
-			show: true,
+			show: !isRecruiter,
 		},
 		{
 			icon: Ticket,
@@ -98,16 +118,7 @@ const ProfileDropdown = () => {
 			iconBg: '#fdf2f8',
 			iconBorder: '#fbcfe8',
 			iconColor: '#db2777',
-			show: true,
-		},
-		{
-			icon: Award,
-			label: 'Sertifikat Saya',
-			to: '/certificates',
-			iconBg: '#f5f3ff',
-			iconBorder: '#ddd6fe',
-			iconColor: '#7c3aed',
-			show: true,
+			show: !isRecruiter,
 		},
 		{
 			icon: GraduationCap,
@@ -116,7 +127,7 @@ const ProfileDropdown = () => {
 			iconBg: '#ede9fe',
 			iconBorder: '#c4b5fd',
 			iconColor: '#6c5ce7',
-			show: true,
+			show: !isRecruiter,
 		},
 		{
 			icon: Trophy,
@@ -125,7 +136,7 @@ const ProfileDropdown = () => {
 			iconBg: '#fef3c7',
 			iconBorder: '#fde68a',
 			iconColor: '#d97706',
-			show: true,
+			show: !isRecruiter,
 		},
 		{
 			icon: Gift,
@@ -134,25 +145,16 @@ const ProfileDropdown = () => {
 			iconBg: '#ecfdf5',
 			iconBorder: '#a7f3d0',
 			iconColor: '#059669',
-			show: true,
+			show: !isRecruiter,
 		},
 		{
 			icon: Award,
-			label: 'Portofolio SBT (Polygon)',
+			label: 'Portofolio & Sertifikat',
 			to: '/my-portfolio',
 			iconBg: '#eff6ff',
 			iconBorder: '#bfdbfe',
 			iconColor: '#2563eb',
-			show: true,
-		},
-		{
-			icon: Users,
-			label: 'Portal Rekruter',
-			to: '/recruiter/dashboard',
-			iconBg: '#faf5ff',
-			iconBorder: '#e9d5ff',
-			iconColor: '#7e22ce',
-			show: role === 'recruiter' || role === 'admin',
+			show: !isRecruiter,
 		},
 		{
 			icon: ShieldCheck,
@@ -188,7 +190,7 @@ const ProfileDropdown = () => {
 			iconBg: '#f0fdf4',
 			iconBorder: '#bbf7d0',
 			iconColor: '#16a34a',
-			show: role !== 'admin' && role !== 'organizer',
+			show: !isRecruiter && role !== 'admin' && role !== 'organizer',
 		},
 		{
 			icon: ShieldCheck,
@@ -268,7 +270,7 @@ const ProfileDropdown = () => {
 					<div
 						onClick={() => {
 							handleToggle(false); // Tutup dropdown
-							navigate(`/profile/${user.id}`); // Sesuaikan dengan rute halaman edit profilmu
+							navigate(isRecruiter ? '/settings' : `/profile/${user.id}`); // Sesuaikan dengan rute halaman profil/pengaturan
 						}}
 						className="d-flex align-items-center p-3 border-bottom"
 						style={{

@@ -54,8 +54,8 @@ const CandidateCard = ({
                 role="button"
                 tabIndex={0}
                 className="candidate-compact-name text-truncate"
-                onClick={() => onViewProfile && onViewProfile(candidate.id)}
-                onKeyDown={(e) => e.key === 'Enter' && onViewProfile && onViewProfile(candidate.id)}
+                onClick={() => onViewProfile && onViewProfile(candidate)}
+                onKeyDown={(e) => e.key === 'Enter' && onViewProfile && onViewProfile(candidate)}
               >
                 {candidate.name}
               </div>
@@ -67,7 +67,8 @@ const CandidateCard = ({
             </div>
 
             <div className="candidate-compact-campus text-truncate">
-              {candidate.campus || 'Universitas Indonesia'} • {candidate.major || 'Teknik Informatika'}
+              {candidate.campus || 'Mahasiswa KampusX'}
+              {candidate.major ? ` • ${candidate.major}` : ''}
             </div>
           </div>
         </div>

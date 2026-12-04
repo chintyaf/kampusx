@@ -161,7 +161,7 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 // 6. RECRUITER VIEW (Vector Skill-Matrix & Zero-Trust Verification)
-Route::prefix('recruiter')->group(function () {
+Route::middleware(['auth:sanctum', 'role:recruiter,admin'])->prefix('recruiter')->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\Api\RecruiterController::class, 'dashboard']);
     Route::get('/candidates', [\App\Http\Controllers\Api\RecruiterController::class, 'candidates']);
     Route::get('/candidates/{id}', [\App\Http\Controllers\Api\RecruiterController::class, 'show']);
@@ -186,9 +186,11 @@ Route::get('/v1/blockchain/polygonscan/{txHash}', [\App\Http\Controllers\Api\Blo
 // ==========================================
 // JOB MATCHING & RECRUITER VIEW - RUMUSAN MASALAH 4
 // ==========================================
-Route::post('/v1/talents/matching', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'matchCandidates']);
-Route::post('/talents/matching', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'matchCandidates']);
-Route::post('/v1/talents/send-offer', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'sendRecruiterOffer']);
+Route::middleware(['auth:sanctum', 'role:recruiter,admin'])->group(function () {
+    Route::post('/v1/talents/matching', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'matchCandidates']);
+    Route::post('/talents/matching', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'matchCandidates']);
+    Route::post('/v1/talents/send-offer', [\App\Http\Controllers\Api\JobMatching\JobMatchingController::class, 'sendRecruiterOffer']);
+});
 // Learning Paths (Public / Learner Explore)
 Route::get('/learning-paths', [OrganizerLearningPathController::class, 'publicIndex']);
 Route::get('/learning-paths/{id}', [OrganizerLearningPathController::class, 'publicShow']);

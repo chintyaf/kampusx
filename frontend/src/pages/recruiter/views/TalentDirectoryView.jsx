@@ -34,7 +34,11 @@ const TalentDirectoryView = ({
 
         <div className="d-flex align-items-center gap-2">
           <span className="text-muted small" style={{ fontSize: '12px' }}>
-            Menampilkan <strong className="text-dark">{candidates.length}</strong> dari {totalResults} talenta
+            {isMatchingActive ? (
+              <>Menampilkan <strong className="text-dark">{candidates.length}</strong> talenta cocok</>
+            ) : (
+              <>Menampilkan <strong className="text-dark">{candidates.length}</strong> dari {totalResults} talenta</>
+            )}
           </span>
 
           {isMatchingActive && onResetMatch && (

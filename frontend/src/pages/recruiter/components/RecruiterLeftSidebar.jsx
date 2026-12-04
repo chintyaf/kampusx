@@ -1,5 +1,5 @@
 import React from 'react';
-import LogoIcon from '@/assets/images/logo/icon.svg';
+import LogoIcon from '/icon.svg';
 import CandidateFilters from './CandidateFilters';
 import JobMatchingPanel from './JobMatchingPanel';
 

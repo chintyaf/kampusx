@@ -6,6 +6,62 @@ import { Facebook, Twitter, Github } from 'lucide-react';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 
+const DEFAULT_ROUTE_BY_ROLE = {
+	recruiter: '/recruiter/candidates',
+};
+
+const isInternalRouteAllowedForRole = (path, role) => {
+	if (typeof path !== 'string') return false;
+	const trimmed = path.trim();
+	// Hanya izinkan path internal yang dimulai '/' dan bukan protocol-relative '//'
+	if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return false;
+
+	const pathname = trimmed.split('?')[0].split('#')[0];
+
+	if (pathname.startsWith('/recruiter')) {
+		return role === 'recruiter' || role === 'admin';
+	}
+	if (pathname.startsWith('/admin')) {
+		return role === 'admin';
+	}
+	if (pathname.startsWith('/organizer')) {
+		return role === 'organizer' || role === 'admin';
+	}
+
+	// Recruiter tidak diarahkan ke dashboard/fitur khusus mahasiswa via return_to
+	if (role === 'recruiter') {
+		const studentOnlyPrefixes = [
+			'/apply-organizer',
+			'/my-tickets',
+			'/bookmarks',
+			'/gamification',
+			'/rewards',
+			'/reward-catalog',
+			'/my-portfolio',
+			'/certificates',
+			'/learning',
+			'/member',
+		];
+		if (pathname === '/' || studentOnlyPrefixes.some((p) => pathname.startsWith(p))) {
+			return false;
+		}
+	}
+
+	return true;
+};
+
+const resolvePostLoginRoute = (userData, returnTo, stateFrom) => {
+	const role = userData?.role || 'participant';
+	const defaultRoute = DEFAULT_ROUTE_BY_ROLE[role] || '/';
+	const candidate = returnTo || stateFrom;
+
+	if (candidate && isInternalRouteAllowedForRole(candidate, role)) {
+		return candidate;
+	}
+
+	return defaultRoute;
+};
+
 const SignIn = () => {
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
@@ -18,7 +74,7 @@ const SignIn = () => {
 
 	const searchParams = new URLSearchParams(location.search);
 	const returnTo = searchParams.get('return_to');
-	const from = returnTo || location.state?.from || '/';
+	const stateFrom = location.state?.from;
 
 	const handleLogin = async (e) => {
 		e.preventDefault();
@@ -36,11 +92,11 @@ const SignIn = () => {
 				},
 			);
 
-			login(response.data.access_token, response.data.data);
+			const userData = response.data.data;
+			login(response.data.access_token, userData);
 
-			// alert('Login Berhasil!');
-			// console.log('User Info:', response.data.data);
-			navigate(from, { replace: true });
+			const targetRoute = resolvePostLoginRoute(userData, returnTo, stateFrom);
+			navigate(targetRoute, { replace: true });
 		} catch (error) {
 			if (error.response && error.response.status === 422) {
 				// Laravel validation errors are under error.response.data.errors

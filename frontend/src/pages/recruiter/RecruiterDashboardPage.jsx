@@ -22,11 +22,10 @@ const mergeRankedCandidate = (ranked, directoryCandidates) => {
   return {
     id: ranked.candidate_id,
     name: ranked.name,
-    email: ranked.email,
-    campus: found?.campus || 'Universitas Indonesia',
-    major: found?.major || 'Teknik Informatika',
-    tier: ranked.tier || found?.tier || 'Silver',
-    points: found?.points || 0,
+    campus: found?.campus || 'Mahasiswa KampusX',
+    major: found?.major || null,
+    tier: ranked.tier || found?.tier || null,
+    points: found?.points ?? 0,
     skills: combinedSkills.length > 0 ? combinedSkills : (found?.skills || []),
     verified_sbt_count: ranked.verified_sbt_count || (found?.verified_sbt_count || 0),
     match_score_pct: ranked.match_score_pct,
@@ -93,6 +92,7 @@ const RecruiterDashboardPage = () => {
     matchRankings,
     setMatchRankings,
     matchError,
+    retryMatch,
     resetMatch,
   } = useJobMatching();
 
@@ -105,6 +105,17 @@ const RecruiterDashboardPage = () => {
       });
     }
   }, [paramCandidateId, navigate]);
+
+  // Scroll ke panel Job Matching bila navbar ?mode=matching diklik
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('mode') === 'matching') {
+      const panel = document.getElementById('job-matching-panel');
+      if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [location.search]);
 
   // Restore State ketika recruiter kembali dari halaman profil kandidat
   useEffect(() => {
@@ -252,9 +263,9 @@ const RecruiterDashboardPage = () => {
           <div className="recruiter-main-col" style={{ minWidth: 0 }}>
             <TalentDirectoryView
               candidates={displayedCandidates}
-              loading={candidatesLoading}
-              error={candidatesError}
-              onRetry={loadCandidates}
+              loading={isMatchingActive ? matching : candidatesLoading}
+              error={isMatchingActive ? matchError : candidatesError}
+              onRetry={isMatchingActive ? retryMatch : loadCandidates}
               totalResults={totalResults}
               activeSkills={activeSkillNames}
               // Matching Props

@@ -25,6 +25,7 @@ import {
 	GraduationCap,
 	Trophy,
 	Users,
+	Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import NotificationDropdown from '../../components/NotificationDropdown';
@@ -109,59 +110,68 @@ const NavbarPublic = () => {
 		textDecoration: 'none',
 	});
 
+	const isRecruiter = user?.role === 'recruiter';
+	const isAdmin = user?.role === 'admin';
+
 	return (
 		<Navbar expand="lg" className="bg-white border-bottom shadow-sm sticky-top py-2">
 			<Container className="px-4 d-flex align-items-center justify-content-between">
 				{/* Brand Logo */}
-				<Navbar.Brand as={Link} to="/" className="d-flex align-items-center me-0">
+				<Navbar.Brand as={Link} to={isRecruiter ? '/recruiter/candidates' : '/'} className="d-flex align-items-center me-0">
 					<img src={LogoKampusX} alt="KampusX" style={{ width: '100px' }} />
 				</Navbar.Brand>
 
 				{/* Desktop Navigation Links */}
 				<Nav className="d-none d-lg-flex mx-auto gap-4 align-items-center">
-					{/* <NavLink to="/" style={linkStyle} end>
-						Home
-					</NavLink> */}
-					<NavLink to="/explore-events" style={linkStyle}>
-						Eksplor Event
-					</NavLink>
-					<NavLink to="/explore-microlearning" style={linkStyle}>
-						Eksplor Kelas
-					</NavLink>
-					<NavLink to="/gamification" style={linkStyle}>
-						Gamifikasi
-					</NavLink>
-					{/* <NavLink to="/rewards" style={linkStyle}>
-						Reward AI
-					</NavLink> */}
-					<NavLink to="/leaderboard" style={linkStyle}>
-						Leaderboard
-					</NavLink>
-					<NavLink to="/my-portfolio" style={linkStyle}>
-						Portofolio
-					</NavLink>
-					<NavLink to="/recruiter/dashboard" style={linkStyle}>
-						Rekruter
-					</NavLink>
-					{/* <NavLink to="/talents" style={linkStyle}>
-						Talent
-					</NavLink> */}
-					{user && (
+					{isRecruiter ? (
 						<>
-							<NavLink to="/bookmarks" style={linkStyle}>
-								Bookmark
+							<NavLink to="/recruiter/candidates" style={linkStyle}>
+								Direktori Talenta
 							</NavLink>
-							<NavLink to="/my-tickets" style={linkStyle}>
-								Tiket Saya
-							</NavLink>
-							<NavLink to="/rewards" style={linkStyle}>
-								Reward
+							<NavLink to="/recruiter/dashboard?mode=matching" style={linkStyle}>
+								Job Matching
 							</NavLink>
 						</>
+					) : (
+						<>
+							<NavLink to="/explore-events" style={linkStyle}>
+								Eksplor Event
+							</NavLink>
+							<NavLink to="/explore-microlearning" style={linkStyle}>
+								Eksplor Kelas
+							</NavLink>
+							<NavLink to="/gamification" style={linkStyle}>
+								Gamifikasi
+							</NavLink>
+							<NavLink to="/leaderboard" style={linkStyle}>
+								Leaderboard
+							</NavLink>
+							<NavLink to="/my-portfolio" style={linkStyle}>
+								Portofolio
+							</NavLink>
+							<NavLink to="/talents" style={linkStyle}>
+								Direktori Talenta
+							</NavLink>
+							{isAdmin && (
+								<NavLink to="/recruiter/candidates" style={linkStyle}>
+									Portal Rekruter
+								</NavLink>
+							)}
+							{user && (
+								<>
+									<NavLink to="/bookmarks" style={linkStyle}>
+										Bookmark
+									</NavLink>
+									<NavLink to="/my-tickets" style={linkStyle}>
+										Tiket Saya
+									</NavLink>
+									<NavLink to="/rewards" style={linkStyle}>
+										Reward
+									</NavLink>
+								</>
+							)}
+						</>
 					)}
-					{/* <NavLink to="/about" style={linkStyle}>
-						Tentang Kami
-					</NavLink> */}
 				</Nav>
 
 				{/* Desktop Actions */}
@@ -262,82 +272,91 @@ const NavbarPublic = () => {
 					<div className="w-100">
 						{/* Navigation Links */}
 						<Nav className="flex-column gap-2">
-							<NavLink to="/" style={mobileLinkStyle} onClick={handleClose} end>
-								<Home size={18} />
-								<span>Home</span>
-							</NavLink>
-							<NavLink
-								to="/explore-events"
-								style={mobileLinkStyle}
-								onClick={handleClose}
-							>
-								<Compass size={18} />
-								<span>Eksplor Event</span>
-							</NavLink>
-							<NavLink to="/gamification" style={mobileLinkStyle} onClick={handleClose}>
-								<Trophy size={18} />
-								<span>Gamifikasi</span>
-							</NavLink>
-							<NavLink to="/rewards" style={mobileLinkStyle} onClick={handleClose}>
-								<Gift size={18} />
-								<span>Reward</span>
-							</NavLink>
-							<NavLink to="/my-portfolio" style={mobileLinkStyle} onClick={handleClose}>
-								<Award size={18} />
-								<span>Portofolio</span>
-							</NavLink>
-							<NavLink to="/recruiter/dashboard" style={mobileLinkStyle} onClick={handleClose}>
-								<Users size={18} />
-								<span>Portal Rekruter</span>
-							</NavLink>
-							<NavLink
-								to="/leaderboard"
-								style={mobileLinkStyle}
-								onClick={handleClose}
-							>
-								<Trophy size={18} />
-								<span>Leaderboard</span>
-							</NavLink>
-							{/* <NavLink
-								to="/talents"
-								style={mobileLinkStyle}
-								onClick={handleClose}
-							>
-								<Users size={18} />
-								<span>Direktori Talent</span>
-							</NavLink> */}
-							{user && (
+							{isRecruiter ? (
 								<>
-									<NavLink
-										to="/bookmarks"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<Heart size={18} />
-										<span>Bookmark</span>
+									<NavLink to="/recruiter/candidates" style={mobileLinkStyle} onClick={handleClose}>
+										<Users size={18} />
+										<span>Direktori Talenta</span>
 									</NavLink>
-									<NavLink
-										to="/my-tickets"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<Ticket size={18} />
-										<span>Tiket Saya</span>
-									</NavLink>
-									<NavLink
-										to="/rewards"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<Gift size={18} />
-										<span>Reward Global</span>
+									<NavLink to="/recruiter/dashboard?mode=matching" style={mobileLinkStyle} onClick={handleClose}>
+										<Sparkles size={18} />
+										<span>Job Matching</span>
 									</NavLink>
 								</>
+							) : (
+								<>
+									<NavLink to="/" style={mobileLinkStyle} onClick={handleClose} end>
+										<Home size={18} />
+										<span>Home</span>
+									</NavLink>
+									<NavLink
+										to="/explore-events"
+										style={mobileLinkStyle}
+										onClick={handleClose}
+									>
+										<Compass size={18} />
+										<span>Eksplor Event</span>
+									</NavLink>
+									<NavLink to="/gamification" style={mobileLinkStyle} onClick={handleClose}>
+										<Trophy size={18} />
+										<span>Gamifikasi</span>
+									</NavLink>
+									<NavLink to="/rewards" style={mobileLinkStyle} onClick={handleClose}>
+										<Gift size={18} />
+										<span>Reward</span>
+									</NavLink>
+									<NavLink to="/my-portfolio" style={mobileLinkStyle} onClick={handleClose}>
+										<Award size={18} />
+										<span>Portofolio</span>
+									</NavLink>
+									<NavLink to="/talents" style={mobileLinkStyle} onClick={handleClose}>
+										<Users size={18} />
+										<span>Direktori Talenta</span>
+									</NavLink>
+									{isAdmin && (
+										<NavLink to="/recruiter/candidates" style={mobileLinkStyle} onClick={handleClose}>
+											<Users size={18} />
+											<span>Portal Rekruter</span>
+										</NavLink>
+									)}
+									<NavLink
+										to="/leaderboard"
+										style={mobileLinkStyle}
+										onClick={handleClose}
+									>
+										<Trophy size={18} />
+										<span>Leaderboard</span>
+									</NavLink>
+									{user && (
+										<>
+											<NavLink
+												to="/bookmarks"
+												style={mobileLinkStyle}
+												onClick={handleClose}
+											>
+												<Heart size={18} />
+												<span>Bookmark</span>
+											</NavLink>
+											<NavLink
+												to="/my-tickets"
+												style={mobileLinkStyle}
+												onClick={handleClose}
+											>
+												<Ticket size={18} />
+												<span>Tiket Saya</span>
+											</NavLink>
+											<NavLink
+												to="/rewards"
+												style={mobileLinkStyle}
+												onClick={handleClose}
+											>
+												<Gift size={18} />
+												<span>Reward Global</span>
+											</NavLink>
+										</>
+									)}
+								</>
 							)}
-							{/* <NavLink to="/about" style={mobileLinkStyle} onClick={handleClose}>
-                                <Info size={18} />
-                                <span>Tentang Kami</span>
-                            </NavLink> */}
 						</Nav>
 
 						{/* Unified User Profile & Account Menu in Mobile Sidebar */}
@@ -371,14 +390,16 @@ const NavbarPublic = () => {
 								</div>
 
 								<Nav className="flex-column gap-1">
-									<NavLink
-										to={`/profile/${user.id}`}
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<User size={18} />
-										<span>Profil Saya</span>
-									</NavLink>
+									{!isRecruiter && (
+										<NavLink
+											to={`/profile/${user.id}`}
+											style={mobileLinkStyle}
+											onClick={handleClose}
+										>
+											<User size={18} />
+											<span>Profil Saya</span>
+										</NavLink>
+									)}
 									<NavLink
 										to="/settings"
 										style={mobileLinkStyle}
@@ -387,16 +408,18 @@ const NavbarPublic = () => {
 										<Settings size={18} />
 										<span>Pengaturan Akun</span>
 									</NavLink>
-									<NavLink
-										to="/learning"
-										style={mobileLinkStyle}
-										onClick={handleClose}
-									>
-										<GraduationCap size={18} className="text-primary" />
-										<span>Learning Dashboard</span>
-									</NavLink>
+									{!isRecruiter && (
+										<NavLink
+											to="/learning"
+											style={mobileLinkStyle}
+											onClick={handleClose}
+										>
+											<GraduationCap size={18} className="text-primary" />
+											<span>Learning Dashboard</span>
+										</NavLink>
+									)}
 
-									{user.role === 'admin' || user.role === 'organizer' ? (
+									{!isRecruiter && (user.role === 'admin' || user.role === 'organizer' ? (
 										<NavLink
 											to="/organizer/dashboard"
 											style={mobileLinkStyle}
@@ -414,7 +437,7 @@ const NavbarPublic = () => {
 											<Award size={18} className="text-success" />
 											<span>Daftar Organizer</span>
 										</NavLink>
-									)}
+									))}
 
 									{user.role === 'admin' && (
 										<NavLink
